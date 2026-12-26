@@ -1,0 +1,20 @@
+name: macOS Universal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  universal:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make test
+      - run: ./scripts/macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-universal
+          path: bin/LYRA-LGK-v1.1.0-macOS-universal.zip
+          if-no-files-found: error

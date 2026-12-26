@@ -1,0 +1,89 @@
+#include "../Engine.hpp"
+#include <cassert>
+#include <iostream>
+
+using namespace lgk;
+
+static void glideTest(double rate) {
+    Engine e;
+    e.prepare(rate);
+    float l,r;
+    for (unsigned i=0; i<8; ++i) e.params[Tune+i]+=12;
+    e.beginBlock();
+    double previous=e.pitch(0);
+    int samples=int(0.016*rate);
+    for (int k=0; k<samples; ++k) {
+        e.process(l,r);
+        assert(e.pitch(0)>previous && e.pitch(0)-previous<0.018);
+        previous=e.pitch(0);
+        if (k%17==0) e.beginBlock();
+    }
+    for (unsigned i=0; i<8; ++i) {
+        double expected=spec[Tune+i].initial+12*(1-std::exp(-samples/(rate*0.016)));
+        assert(std::abs(e.pitch(i)-expected)<1e-6);
+    }
+    e.params[Tune]=45.01f;
+    e.beginBlock();
+    for(int k=0;k<rate*0.5;++k) e.process(l,r);
+    assert(std::abs(e.pitch(0)-45.01)<0.00001);
+    e.params[Quantize]=1;
+    e.beginBlock();
+    for(int k=0;k<rate*0.5;++k) e.process(l,r);
+    assert(std::abs(e.pitch(0)-45)<0.00001);
+    std::cout << rate << " Hz: glide, one cent and quantization OK\n";
+}
+
+static void continuityTest() {
+    Voice v{0.35,57,1};
+    double previous=v.process(57,0.001,1,0,48000);
+    for(int i=0; i<48000; ++i) {
+        double x=v.process(i%2000<1000 ? 69:45,0.001,1,0,48000);
+        assert(std::abs(x-previous)<=4*440./48000+1e-9);
+        previous=x;
+    }
+}
+
+static void stressTest() {
+    Engine e;
+    e.prepare(48000);
+    float l,r;
+    for(unsigned i=0; i<Count; ++i) e.params[i]=spec[i].high;
+    for(int k=0; k<192000; ++k) {
+        if (k%4096==0) {
+            for(unsigned i=0; i<4; ++i) e.params[Source+i]=(k/4096+i)%3;
+            e.params[DelaySource]=(k/4096)%3;
+            e.params[Time1]= k%8192 ? 1600:5;
+            e.beginBlock();
+        }
+        e.process(l,r);
+        assert(std::abs(l)<=1 && std::abs(r)<=1);
+    }
+}
+
+static void midiTest() {
+    Engine e;
+    e.prepare(44100);
+    float l,r;
+    e.midi(144,35,127);
+    e.process(l,r);
+    assert(l==0 && r==0);
+    for(unsigned key=36; key<=43; ++key) {
+        e.midi(144,key,127);
+        e.midi(145,key,127);
+        e.midi(144,key,0);
+        double energy=0;
+        for(int i=0; i<10000; ++i) { e.process(l,r); energy+=l*l+r*r; }
+        assert(energy>10);
+        e.midi(177,123,0);
+        for(int i=0; i<22050; ++i) e.process(l,r);
+        assert(std::abs(l)+std::abs(r)<1e-7);
+    }
+}
+
+int main() {
+    for(double rate : {44100.,48000.,96000.,192000.}) glideTest(rate);
+    continuityTest();
+    midiTest();
+    stressTest();
+    std::cout << "Phase continuity, MIDI and feedback stress OK\n";
+}
