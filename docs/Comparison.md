@@ -1,4 +1,14 @@
-# LIRA-8 mode in LYRA-LGK 1.5.0
+# LIRA-8 tuning in LYRA-LGK 1.6.0
+
+Classic remains the default. The tuning selector and read-only LED output follow the existing parameter list. Parameter identifiers and the original Pure Data files are unchanged.
+
+On Linux x64, the CLAP test host saved state from the published 1.5.0 binary, loaded it into 1.6.0, and checked playback against the independent patch. All five configurations below returned zero maximum sample error for both versions. In Smooth mode the test also automated fractional TUNE and PITCH and compared the result with identical controls sent to the reference patch. Maximum error was zero in each configuration. The LED switched on and off in every Smooth run.
+
+On Linux x64 the VST3 test host rendered a 1.5.0 note at 48 kHz with 257-frame buffers, saved processor state after the first render, and restored it into 1.6.0. The mode and output matched with zero sample difference. A snapshot taken before processing had captured the initial mode because the host had not delivered pending edits yet.
+
+A separate 48 kHz single-voice test measured the effect of moving TUNE 1 from 90 to 90.125 with quantization off and bank pitch at 64. Classic stayed at 284.73 Hz. Smooth moved from 284.73 Hz to 286.50 Hz. The original 23.22 ms ramp remains active in both cases.
+
+## Original engine introduced in 1.5.0
 
 The LIRA-8 mode runs the [original patch and abstractions](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8) unchanged. The other modes run the C++ engine documented below.
 

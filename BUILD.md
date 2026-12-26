@@ -1,4 +1,4 @@
-# Building LYRA-LGK 1.5.0
+# Building LYRA-LGK 1.6.0
 
 Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Python 3, Bash, Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF, Pugl, libpd and Pure Data revisions.
 
@@ -64,3 +64,20 @@ With Xcode command line tools installed, run `./scripts/macos.sh`. This builds x
 Linux x64 VST3 and CLAP were exercised in test hosts. The DSP tests cover 44.1, 48, 96 and 192 kHz, pitch smoothing, phase continuity, all 28 factory sounds, MIDI Unison, note priority, quantization and feedback. Pedalboard emitted DPF lifecycle warnings during the VST3 test. The Linux editor was checked separately using JACK and a virtual X display. Windows, Linux ARM64 and macOS were cross-compiled. Binary architectures and entry points were inspected without running those builds in a native DAW.
 
 Release macOS binaries were built from Linux using Clang 19, LLD and a macOS 14.5 SDK, merged with llvm-lipo and ad hoc signed with apple-codesign. No Developer ID or notarization is included.
+
+## LIRA-8 compatibility checks
+
+After building the reference host above, set OLD_CLAP to the extracted Linux x64 1.5.0 CLAP path. Run from the repository root.
+
+```sh
+set -e
+for pair in "44100 64" "48000 128" "48000 257" "96000 511" "192000 512"; do
+    build/ref "$OLD_CLAP" $pair save
+    build/ref bin/LYRA-LGK.clap $pair restore
+    build/ref bin/LYRA-LGK.clap $pair smooth
+done
+g++ -O2 -std=c++17 -I. -Ivendor/libpd/libpd_wrapper -Ivendor/libpd/pure-data/src tests/tuning.cpp build/pd-native/libs/libpd.a -ldl -pthread -o build/tuning
+build/tuning
+```
+
+For VST3, pass the path to the released 1.5.0 bundle to `python3 tests/compat.py "$OLD_VST3"`. The test renders a note before saving the processor state so the host has delivered pending parameter edits.

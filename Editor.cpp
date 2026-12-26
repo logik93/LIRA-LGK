@@ -116,7 +116,7 @@ class Panel final : public UI {
     void cycle(unsigned id) { apply(id,values[id]>=spec[id].high?0:values[id]+1); }
 
     double displayValue(unsigned id) const {
-        if(values[Keys]==OriginalMode) return originalValue(id,values[id]);
+        if(values[Keys]==OriginalMode) return patchValue(id,values);
         if(id>=Pad) return values[id];
         return values[Units]?note(values,id):hz(note(values,id));
     }
@@ -148,7 +148,7 @@ class Panel final : public UI {
         if(!(parser>>v) || !parser.eof()) return;
         if(values[Keys]==OriginalMode) {
             if(v<0 || v>127) return;
-            v=originalControl(field,std::round(v));
+            v=originalControl(field,fractional(field,values)?v:std::round(v));
         } else if(field<Pad) {
             if(!values[Units]) {
                 if(v<=0) return;
@@ -228,6 +228,7 @@ class Panel final : public UI {
         if(entry.builtin()) sound=factory[entry.patch].sound();
         else if(!loadPreset(entry.name,sound)) return false;
         for(unsigned i=0;i<Finish;++i) apply(i,sound[i]);
+        if(!entry.builtin()) apply(SmoothTuning,sound[SmoothTuning]);
         loaded=entry;
         return true;
     }
@@ -325,6 +326,11 @@ class Panel final : public UI {
         }
         if(page==Settings) {
             if(values[Keys]==OriginalMode && std::abs(y-307)<18 && x>=303 && x<=645) {
+                if(x<531) {
+                    apply(SmoothTuning,x<417?0:1);
+                    return;
+                }
+                apply(SmoothTuning,0);
                 for(unsigned id=0;id<Finish;++id)
                     if(id!=Glide) apply(id,originalDefault(id));
                 loaded={};
@@ -418,8 +424,10 @@ class Panel final : public UI {
                 unsigned id=options[j];
                 float y=255+52*j;
                 if(id==Units && values[Keys]==OriginalMode) {
-                    label(222,y,"PATCH",10,muted);
-                    button(474,y,342,"LOAD LIRA-8 DEFAULTS");
+                    label(222,y,"LIRA-8 TUNING",10,muted);
+                    button(358,y,110,"CLASSIC",!values[SmoothTuning]);
+                    button(474,y,110,"SMOOTH",values[SmoothTuning]);
+                    button(590,y,110,"DEFAULTS");
                     continue;
                 }
                 save();
@@ -439,7 +447,7 @@ class Panel final : public UI {
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
         } else if(page==About) {
-            label(400,266,"LYRA-LGK   1.5.0",20,paper);
+            label(400,266,"LYRA-LGK   1.6.0",20,paper);
             label(400,302,"wavelogik    /    MIT License",12,accent);
             label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
             segment(152,365,648,365,1,0x454954);
@@ -542,7 +550,10 @@ class Panel final : public UI {
         if (id==Count || active!=Count || spec[id].stepped()) return false;
         editParameter(id,true);
         bool fine=e.mod & DGL_NAMESPACE::kModifierShift;
-        if(values[Keys]==OriginalMode) adjust(id,e.delta.getY()/127.,false);
+        if(values[Keys]==OriginalMode) {
+            double step=fractional(id,values) ? (fine?0.001:0.01) : 1;
+            adjust(id,e.delta.getY()*step/127.,false);
+        }
         else if (id<Pad || id==Pitch || id==Pitch+1)
             change(id,values[id]+e.delta.getY()*(fine ? 0.01 : 0.1));
         else adjust(id,e.delta.getY()*0.01,fine);
@@ -609,9 +620,16 @@ class Panel final : public UI {
         gloss(x,y,r,linearGradient(x-r,y-r,x+r,y+r,rgb(0xffffff),rgb(0x434044)));
         gloss(x,y,r-1,imagePattern(x-r,y-r,2*r,2*r,0,steel,1));
     }
-    void screw(float x,float y) {
-        dot(x,y,7,0x766f6f); metal(x,y,6);
-        segment(x-3,y,x+3,y,1.6f); segment(x,y-3,x,y+3,1.6f);
+    void lamp(float x,float y,bool on,bool amber) {
+        const int tint=amber ? 0xff920f : 0xff2922;
+        dot(x,y,7.5f,0x151314);
+        metal(x,y,6.6f);
+        dot(x,y,5.6f,0x201617);
+        if(on) {
+            gloss(x,y,17,radialGradient(x,y,2,17,rgb(tint,0.64f),rgb(tint,0)));
+            gloss(x,y,4.9f,radialGradient(x,y,0,5,rgb(0xfff7ce),rgb(tint)));
+        } else dot(x,y,4.8f,0x661c22);
+        dot(x-1.6f,y-2,1.1f,on ? 0xffffff : 0xcb8479);
     }
     void toggle(unsigned id,int direction) {
         auto [x,y,r,name]=controls[id];
@@ -701,7 +719,7 @@ class Panel final : public UI {
         }
         bool readout=(hover==id && page==Closed && field==Count) || active==id;
         char s[32];
-        if(values[Keys]==OriginalMode) std::snprintf(s,sizeof s,"%d",originalValue(id,values[id]));
+        if(values[Keys]==OriginalMode) std::snprintf(s,sizeof s,fractional(id,values)?"%.3f":"%.0f",double(patchValue(id,values)));
         else if (id<Pad && values[Units]) std::snprintf(s,sizeof s,"%.2f st",note(values,id));
         else if (id<Pad) std::snprintf(s,sizeof s,"%.2f Hz",hz(note(values,id)));
         else std::snprintf(s,sizeof s,"%.2f %s",values[id],spec[id].unit);
@@ -729,7 +747,7 @@ class Panel final : public UI {
     void upperPanel() {
         frame(16,14,192,187); frame(208,14,384,187); frame(592,14,192,187);
         badge(71,201,"HYPER LFO"); badge(400,201,"MOD DELAY"); badge(729,201,"DISTORTION");
-        screw(112,68); screw(736,150);
+        lamp(112,68,values[LfoLamp]>0.5f,false); lamp(736,150,true,true);
         label(64,43,"AND"); label(64,94,"OR"); label(160,43,"SYNC");
         toggle(Logic,values[Logic]?1:-1); toggle(Link,values[Link]?-1:1);
         beginPath(); moveTo(153,91); lineTo(122,91); quadTo(115,91,115,98);

@@ -50,13 +50,17 @@ inline constexpr unsigned order[]={
 class Original {
     t_pdinstance* instance=nullptr;
     void* patch=nullptr;
+    void* lampReceiver=nullptr;
+    bool blink=false;
     int sampleRate=0;
-    int previous[47]{};
+    float previous[47]{};
     unsigned held[8]{}, sent=0, pos=0;
     float buffer[128]{};
     void close() {
         if(!instance) return;
         libpd_set_instance(instance);
+        if(lampReceiver) libpd_unbind(lampReceiver);
+        lampReceiver=nullptr;
         if(patch) libpd_closefile(patch);
         libpd_free_instance(instance);
         instance=nullptr;
@@ -66,7 +70,7 @@ class Original {
         libpd_set_instance(instance);
         for(unsigned j=0;j<std::size(order);++j) {
             unsigned id=order[j];
-            int value=originalValue(id,v[id]);
+            const float value=patchValue(id,v);
             if(previous[j]==value) continue;
             previous[j]=value;
             libpd_start_message(2);
@@ -105,13 +109,21 @@ public:
             libpd_start_message(1);
             libpd_add_float(1);
             libpd_finish_message("pd","dsp");
+            // Observe the existing Pd LED send without modifying the patch.
+            libpd_set_instancedata(this,nullptr);
+            libpd_set_banghook([](const char*) {
+                static_cast<Original*>(libpd_get_instancedata())->blink=true;
+            });
+            auto name=std::to_string(libpd_getdollarzero(patch))+"-r-led";
+            lampReceiver=libpd_bind(name.c_str());
             sampleRate=rate;
             std::fill_n(previous,47,-1);
             sent=0;
             leave();
         } catch(...) { close(); std::fputs("LYRA-LGK: LIRA-8 engine unavailable\n",stderr); }
     }
-    void leave() { std::fill_n(held,8,0); pos=0; }
+    bool takeBlink() { bool b=blink; blink=false; return b; }
+    void leave() { blink=false; std::fill_n(held,8,0); pos=0; }
     void midi(unsigned status,unsigned key,unsigned velocity) {
         const unsigned bit=1u<<(status&15);
         const unsigned command=status&240;

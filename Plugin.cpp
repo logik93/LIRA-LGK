@@ -7,12 +7,14 @@ class Lira final : public Plugin {
     lgk::Engine synth;
     lgk::pd::Original original;
     bool usingOriginal=false;
+    int previousPulse=0;
+    unsigned lampFrames=0;
 public:
     Lira() : Plugin(lgk::Count,0,0) { synth.prepare(getSampleRate()); }
     const char* getLabel() const override { return "LyraLGK"; }
     const char* getMaker() const override { return "wavelogik"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(1,5,0); }
+    uint32_t getVersion() const override { return d_version(1,6,0); }
 
     void initAudioPort(bool input, uint32_t index, AudioPort& port) override {
         port.groupId = kPortGroupStereo;
@@ -24,6 +26,7 @@ public:
         p.symbol = s.symbol;
         p.unit = s.unit;
         p.hints = kParameterIsAutomatable;
+        if(index==lgk::LfoLamp) p.hints=kParameterIsOutput;
         if(index==lgk::Finish) p.hints=kParameterIsHidden;
         p.ranges = ParameterRanges(s.initial,s.low,s.high);
         if (s.stepped()) {
@@ -45,6 +48,7 @@ public:
              const MidiEvent* events, uint32_t count) override {
         bool selected=synth.params[lgk::Keys]==lgk::OriginalMode;
         if(usingOriginal && !selected) original.leave();
+        if(selected!=usingOriginal) { previousPulse=0; lampFrames=0; }
         usingOriginal=selected;
         synth.beginBlock();
         uint32_t n = 0;
@@ -55,9 +59,21 @@ public:
                 if(selected) original.midi(e.data[0],e.data[1],e.data[2]);
                 else synth.midi(e.data[0],e.data[1],e.data[2]);
             }
-            if(selected) original.process(synth.params,outputs[0][i],outputs[1][i]);
-            else synth.process(outputs[0][i], outputs[1][i]);
+            bool blink;
+            if(selected) {
+                original.process(synth.params,outputs[0][i],outputs[1][i]);
+                blink=original.takeBlink();
+            } else {
+                synth.process(outputs[0][i], outputs[1][i]);
+                const double signal=synth.lfoSignal();
+                const int pulse=(signal>=1)-(signal<=-1);
+                blink=pulse && pulse!=previousPulse;
+                previousPulse=pulse;
+            }
+            if(blink) lampFrames=unsigned(getSampleRate()*0.05);
+            else if(lampFrames) --lampFrames;
         }
+        synth.params[lgk::LfoLamp]=lampFrames ? 1.f : 0.f;
     }
 };
 Plugin* createPlugin() { return new Lira; }

@@ -17,8 +17,17 @@ int main() {
     auto loaded=defaults();
     loaded[Finish]=1;
     loaded[Keys]=1;
+    loaded[SmoothTuning]=1;
     assert(loadPreset("First test",loaded));
     assert(loaded[Tune]==45 && loaded[Pad]==1 && loaded[Finish]==1 && loaded[Keys]==1);
+    assert(loaded[SmoothTuning]==0);
+    sound[SmoothTuning]=1;
+    sound[Tune]=originalControl(Tune,64.125);
+    assert(savePreset("Fractional",sound));
+    assert(loadPreset("Fractional",loaded));
+    assert(loaded[SmoothTuning]==1);
+    assert(std::abs(patchValue(Tune,loaded)-64.125)<0.00001);
+    assert(loadPreset("First test",loaded));
     std::ofstream(library()/"sound-Broken.lgk")<<"LGK1 12";
     assert(!loadPreset("Broken",loaded) && loaded[Tune]==45);
     assert(!deletePreset("../invalid"));

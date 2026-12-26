@@ -35,6 +35,8 @@ inline bool savePreset(const std::string& name,const Values& v) {
     out.imbue(std::locale::classic());
     out<<"LGK1\n"<<std::setprecision(9);
     for(unsigned i=0;i<Finish;++i) out<<v[i]<<'\n';
+    // Older readers ignore trailing fields. Classic files stay byte-compatible.
+    if(v[SmoothTuning]) out<<"SmoothTuning 1\n";
     out.close();
     return bool(out);
 }
@@ -47,6 +49,11 @@ inline bool loadPreset(const std::string& name,Values& v) {
     auto copy=v;
     for(unsigned i=0;i<Finish;++i)
         if(!(in>>copy[i]) || spec[i].limit(copy[i])!=copy[i]) return false;
+    copy[SmoothTuning]=0;
+    std::string option;
+    if(in>>option) {
+        if(option!="SmoothTuning" || !(in>>copy[SmoothTuning]) || copy[SmoothTuning]!=1) return false;
+    }
     v=copy;
     return true;
 }

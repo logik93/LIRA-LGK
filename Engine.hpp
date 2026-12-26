@@ -157,6 +157,7 @@ public:
         glide = coefficient(params[Glide]);
         for (unsigned i=0; i<8; ++i) target[i] = mode==KeysMode && assigned[i]>=0 ? assigned[i]%128 : note(params,i)+transpose;
     }
+    double lfoSignal() const { return hyper.voices; }
     double pitch(unsigned i) const { return voices[i].pitch; }
 
     void midi(unsigned status, unsigned key, unsigned value) {

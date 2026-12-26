@@ -10,7 +10,7 @@ enum Id : unsigned {
     Source = Mod+4, Pitch = Source+4, Hold = Pitch+2, Switch = Hold+2,
     Total, Vibrato, Quantize, Glide, RateA, RateB, Logic, Link,
     Time1, Time2, Feedback, DelayMix, Depth1, Depth2, DelaySource, Wave,
-    Drive, DistMix, Volume, Finish, Keys, Units, Sensitivity, Count
+    Drive, DistMix, Volume, Finish, Keys, Units, Sensitivity, SmoothTuning, LfoLamp, Count
 };
 
 struct Spec {
@@ -57,7 +57,9 @@ inline constexpr Spec spec[] = {
     {"Panel","Panel",0,5,2,"",{"WHITE","ROSE","BLACK","MINT","INDIGO","AMBER"}},
     {"MIDI mode","Keys",0,3,0,"",{"PADS","KEYS","UNISON","LIRA-8"}},
     {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
-    {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}}
+    {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}},
+    {"LIRA-8 tuning","SmoothTuning",0,1,0,"",{"CLASSIC","SMOOTH"}},
+    {"Hyper LFO LED","LfoLamp",0,1,0}
 };
 #undef KNOB
 #undef BUTTON
@@ -68,6 +70,14 @@ enum MidiMode { PadsMode, KeysMode, UnisonMode, OriginalMode };
 inline int originalValue(unsigned id,float value) {
     const auto& s=spec[id];
     return s.stepped()?int(value):int(std::round(127*(value-s.low)/(s.high-s.low)));
+}
+inline bool fractional(unsigned id,const Values& v) {
+    return v[SmoothTuning] && (id<Pad || id==Pitch || id==Pitch+1);
+}
+inline float patchValue(unsigned id,const Values& v) {
+    if(!fractional(id,v)) return originalValue(id,v[id]);
+    const auto& s=spec[id];
+    return std::clamp(127.f*(v[id]-s.low)/(s.high-s.low),0.f,127.f);
 }
 inline float originalControl(unsigned id,double raw) {
     const auto& s=spec[id];
