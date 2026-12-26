@@ -64,3 +64,21 @@ Drag vertically to adjust a knob. Hold **Shift** for fine adjustment. On TUNE an
 LYRA-LGK is an independent C++ instrument by **wavelogik**, released under the [MIT license](LICENSE). The functional reference and tuning ranges come from [LIRA-8 by Mike Moreno DSP](https://github.com/MikeMorenoDSP/LIRA-8). The front panel draws inspiration from the SOMA LYRA-8. This project is independent of SOMA Laboratory and Mike Moreno DSP.
 
 Built with [DPF by Filipe Coelho](https://github.com/DISTRHO/DPF), Pugl, NanoVG, FontStash, CLAP headers and Orbitron. Third-party notices and licenses are included in [licenses](licenses/).
+
+## Reading the hardware manual alongside LYRA-LGK
+
+The control numbers below refer to the SOMA LYRA-8 English manual, version 2.1. They describe the panel in MIDI PADS mode.
+
+- **3, 7 — TUNE and PITCH.** For continuous tuning select FREE. In LYRA-LGK the neutral PITCH position is the center (0 semitones). Each bank moves up or down by two octaves.
+- **2, 8 — FAST and HOLD.** FAST selects envelope times. The plug-in uses the same HOLD floor for both speeds. The hardware also changes HOLD sensitivity with FAST.
+- **6, 9 — FM sources and routing.** Each column below names a receiving pair. The cell names its modulation source when that pair's source switch is up. Center disables modulation. Down selects the LFO or total feedback. There is no physical CV input.
+
+| Center switch | Pair 12 | Pair 34 | Pair 56 | Pair 78 |
+| --- | --- | --- | --- | --- |
+| Down | 34 | 12 | 78 | 56 |
+| Up | 78 | 12 | 34 | 56 |
+
+- **10 — TOTAL FB.** The post-distortion signal replaces the LFO for pairs whose source switch is down. The main output volume is outside this feedback path.
+- **11 — VIBRATO.** The hardware uses eight independent vibrato rates. This build uses one shared rate.
+
+MIDI KEYS, numeric entry, GLIDE, SNAP, preset search and the panel settings are software features.
