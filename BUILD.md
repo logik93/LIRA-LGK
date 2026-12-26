@@ -1,4 +1,4 @@
-# Building LYRA-LGK 1.1.0
+# Building LYRA-LGK 1.3.0
 
 Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF and Pugl revisions.
 
@@ -52,6 +52,6 @@ With Xcode command line tools installed, run `./scripts/macos.sh`. This builds x
 
 ## Release verification
 
-Linux x64 VST3 and CLAP were exercised in test hosts. The DSP tests cover 44.1, 48, 96 and 192 kHz, pitch smoothing, phase continuity, MIDI, quantization and feedback. Pedalboard emitted DPF lifecycle warnings during the VST3 test. The Linux editor was checked separately using JACK and a virtual X display. Windows, Linux ARM64 and macOS were cross-compiled. Binary architectures and entry points were inspected without running those builds in a native DAW.
+Linux x64 VST3 and CLAP were exercised in test hosts. The DSP tests cover 44.1, 48, 96 and 192 kHz, pitch smoothing, phase continuity, all eight factory sounds, MIDI Unison, note priority, quantization and feedback. Pedalboard emitted DPF lifecycle warnings during the VST3 test. The Linux editor was checked separately using JACK and a virtual X display. Windows, Linux ARM64 and macOS were cross-compiled. Binary architectures and entry points were inspected without running those builds in a native DAW.
 
 Release macOS binaries were built from Linux using Clang 19, LLD and a macOS 14.5 SDK, merged with llvm-lipo and ad hoc signed with apple-codesign. No Developer ID or notarization is included.

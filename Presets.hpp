@@ -20,6 +20,12 @@ inline bool validName(const std::string& name) {
     return name.size()<=24 && name.find_first_not_of(' ')!=std::string::npos &&
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_")==std::string::npos;
 }
+inline bool deletePreset(const std::string& name) {
+    if(!validName(name)) return false;
+    const auto path=library()/("sound-"+name+".lgk");
+    if(!fs::is_regular_file(fs::symlink_status(path))) return false;
+    return fs::remove(path);
+}
 inline bool savePreset(const std::string& name,const Values& v) {
     if(!validName(name)) return false;
     fs::create_directories(library());

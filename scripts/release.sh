@@ -20,6 +20,7 @@ for target in Windows-x64 Windows-ARM64 Linux-x64 Linux-ARM64 macOS-universal; d
         grep -Eq "^LYRA-LGK[.]$format(/Contents/.*LYRA-LGK([.](so|vst3))?)?$" "$tmp/list"
     done
     grep -Fxq README.md "$tmp/list"
+    grep -Fxq docs/LYRA-LGK-Manual.pdf "$tmp/list"
     grep -Fxq LICENSE "$tmp/list"
 done
 cp "$notes" "$tmp/notes"

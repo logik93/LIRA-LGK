@@ -2,7 +2,9 @@
 #include "Parameters.hpp"
 #include <cstdio>
 #include "Presets.hpp"
+#include "Factory.hpp"
 #include <sstream>
+#include <chrono>
 
 START_NAMESPACE_DISTRHO
 using namespace lgk;
@@ -39,7 +41,8 @@ class Panel final : public UI {
     }
     unsigned hit(const DGL_NAMESPACE::Point<double>& pos) const {
         double x=pos.getX()*800/getWidth(), y=pos.getY()*828/getHeight();
-        for (unsigned i=0; i<=Finish; ++i) {
+        for (unsigned i=0; i<Finish; ++i) {
+            if(!available(i)) continue;
             const auto& c=controls[i];
             bool pad = i>=Pad && i<Fast;
             if (std::abs(x-c.x)<=c.r+3 && std::abs(y-c.y)<=(pad ? 50 : c.r+4))
@@ -48,140 +51,360 @@ class Panel final : public UI {
         return Count;
     }
     void parameterChanged(uint32_t id, float value) override {
-        if (id<Count) { values[id]=spec[id].limit(value); repaint(); }
+        if (id>=Count) return;
+        values[id]=spec[id].limit(value);
+        if(field!=Count && !available(field)) closeEntry();
+        repaint();
     }
-    enum Page { Closed, Settings, Search, Save, Number };
+    enum Page { Closed, Settings, Search, Save, Confirm };
     Page page=Closed;
-    unsigned field=0, offset=0;
-    std::string input, message;
-    std::vector<std::string> names, matches;
-    bool black() const { return values[Finish]==2; }
+    static constexpr unsigned rows=5;
+    unsigned selected=0, field=Count, lastClick=Count;
+    std::chrono::steady_clock::time_point clickTime{};
+    double clickX=0, clickY=0;
+    bool replaceText=false, invalid=false;
+    struct Entry {
+        std::string name;
+        int patch=-1;
+        bool builtin() const { return patch>=0; }
+    };
+    enum Bank { All, Factory, User };
+    Bank bank=All;
+    std::string input, message, pending;
+    Entry loaded;
+    std::vector<Entry> names, matches;
+    struct Theme { int top, bottom; bool dark; };
+    static constexpr Theme themes[]={
+        {0xffffff,0xe6e9e9,false}, {0xf0b1b8,0xd5939b,false},
+        {0x292a30,0x191a1d,true}, {0xc4eddb,0x7dc7ba,false},
+        {0x48467c,0x222640,true}, {0xffcf80,0xe89645,false}
+    };
+    static constexpr int accent=0xffbf77, paper=0xf5f6fa, muted=0xb6bbc7;
+    const Theme& theme() const { return themes[int(values[Finish])]; }
+    bool black() const { return theme().dark; }
+    bool available(unsigned id) const { return enabled(id,values[Keys]); }
     void apply(unsigned i,float v) {
         editParameter(i,true); change(i,v); editParameter(i,false);
     }
-    void filterNames() {
-        matches.clear(); offset=0;
-        auto lower=[](std::string s){
-            for(char& c:s) if(c>='A'&&c<='Z') c+='a'-'A';
-            return s;
-        };
-        for(auto& n:names) if(lower(n).find(lower(input))!=std::string::npos) matches.push_back(n);
+    void cycle(unsigned id) { apply(id,values[id]>=spec[id].high?0:values[id]+1); }
+
+    double displayValue(unsigned id) const {
+        if(id>=Pad) return values[id];
+        return values[Units]?note(values,id):hz(note(values,id));
     }
-    void openPage(Page next) {
-        page=next; input.clear(); message.clear(); repaint();
-        if(next!=Search) return;
+    void startEntry(unsigned id) {
+        field=id;
+        std::ostringstream s;
+        s.imbue(std::locale::classic());
+        s<<std::fixed<<std::setprecision(3)<<displayValue(id);
+        input=s.str();
+        while(input.back()=='0') input.pop_back();
+        if(input.back()=='.') input.pop_back();
+        replaceText=true;
+        invalid=false;
+        repaint();
+    }
+    void closeEntry() {
+        field=Count;
+        input.clear();
+        invalid=replaceText=false;
+        repaint();
+    }
+    void commitEntry() {
+        if(replaceText || !available(field)) { closeEntry(); return; }
+        std::istringstream parser(input);
+        parser.imbue(std::locale::classic());
+        double v;
+        invalid=true;
+        repaint();
+        if(!(parser>>v) || !parser.eof()) return;
+        if(field<Pad) {
+            if(!values[Units]) {
+                if(v<=0) return;
+                v=69+12*std::log2(v/440);
+            }
+            v-=values[Pitch+field/4];
+        }
+        const float result=float(v);
+        if(!(result>=spec[field].low && result<=spec[field].high)) return;
+        apply(field,result);
+        closeEntry();
+    }
+    static std::string lower(std::string s) {
+        for(char& c:s) if(c>='A'&&c<='Z') c+='a'-'A';
+        return s;
+    }
+    void filterNames() {
+        matches.clear();
+        selected=0;
+        const auto key=lower(input);
+        for(const auto& entry:names) {
+            if(bank==Factory && !entry.builtin()) continue;
+            if(bank==User && entry.builtin()) continue;
+            if(lower(entry.name).find(key)!=std::string::npos) matches.push_back(entry);
+        }
+    }
+    void refresh() {
         names.clear();
         try {
-            if(fs::exists(library())) for(auto& entry:fs::directory_iterator(library())) {
+            if(fs::exists(library())) for(const auto& entry:fs::directory_iterator(library())) {
+                if(!fs::is_regular_file(entry.symlink_status())) continue;
                 auto p=entry.path();
                 auto s=p.stem().string();
                 if(p.extension()==".lgk" && s.find("sound-")==0 && validName(s.substr(6)))
-                    names.push_back(s.substr(6));
+                    names.push_back({s.substr(6)});
             }
         } catch(...) { message="Cannot read presets"; }
-        std::sort(names.begin(),names.end());
+        std::sort(names.begin(),names.end(),[](const auto& a,const auto& b){return lower(a.name)<lower(b.name);});
+        for(unsigned i=0;i<std::size(factory);++i)
+            names.push_back({factory[i].name,int(i)});
         filterNames();
     }
-    void submit(unsigned row=0) {
+    void openPage(Page next) {
+        closeEntry();
+        page=next; message.clear(); pending.clear(); lastClick=Count;
+        if(next==Search) refresh();
+    }
+    void moveSelection(int delta) {
+        if(matches.empty()) return;
+        selected=unsigned(std::clamp(int(selected)+delta,0,int(matches.size())-1));
+        repaint();
+    }
+    void askDelete() {
+        if(matches.empty() || matches[selected].builtin()) return;
+        pending=matches[selected].name;
+        message.clear();
+        page=Confirm;
+        repaint();
+    }
+    void confirmDelete() {
+        const unsigned previous=selected;
+        try {
+            if(!deletePreset(pending)) message="File unavailable";
+            else {
+                if(!loaded.builtin() && loaded.name==pending) loaded={};
+                message="Preset deleted";
+            }
+        } catch(...) { message="Could not delete preset"; }
+        page=Search;
+        pending.clear();
+        refresh();
+        moveSelection(int(previous));
+        repaint();
+    }
+    bool loadSound(const Entry& entry) {
+        Values sound{};
+        if(entry.builtin()) sound=factory[entry.patch].sound();
+        else if(!loadPreset(entry.name,sound)) return false;
+        for(unsigned i=0;i<Finish;++i) apply(i,sound[i]);
+        loaded=entry;
+        return true;
+    }
+    void browse(int direction) {
+        openPage(Search);
+        if(matches.empty()) return;
+        int n=int(matches.size());
+        int index=direction>0?0:n-1;
+        for(int i=0;i<n;++i) {
+            if(matches[i].name==loaded.name && matches[i].patch==loaded.patch) {
+                index=(i+direction+n)%n;
+                break;
+            }
+        }
+        selected=unsigned(index);
+        submit();
+    }
+    void submit() {
         try {
             if(page==Save) {
-                if(!savePreset(input,values)) { message="Choose a new name or check folder access"; return; }
+                if(!savePreset(input,values)) { message="Use a unique name and check folder access"; return; }
+                loaded={input};
+                bank=All;
             } else if(page==Search) {
-                if(offset+row>=matches.size()) return;
-                auto v=values;
-                if(!loadPreset(matches[offset+row],v)) { message="Invalid preset"; return; }
-                for(unsigned i=0;i<Finish;++i) apply(i,v[i]);
-            } else if(page==Number) {
-                std::istringstream parser(input);
-                parser.imbue(std::locale::classic());
-                double v;
-                message="Invalid or out of range";
-                if(!(parser>>v) || !parser.eof()) return;
-                if(field<Pad) {
-                    if(!values[Units]) {
-                        if(v<=0) return;
-                        v=69+12*std::log2(v/440);
-                    }
-                    v-=values[Pitch+field/4];
-                }
-                if(!(v>=spec[field].low && v<=spec[field].high)) return;
-                apply(field,v);
-            }
+                if(matches.empty()) return;
+                if(!loadSound(matches[selected])) { message="Invalid preset"; return; }
+            } else return;
             openPage(Closed);
         } catch(...) { message="File access failed"; }
     }
     bool onKeyboard(const KeyboardEvent& e) override {
-        if(page==Closed) return false;
+        if(page==Closed && field==Count) return false;
         if(!e.press) return true;
         repaint();
-        if(e.key==27) openPage(Closed);
-        else if(e.key==13 || e.key==DGL_NAMESPACE::kKeyPadEnter) submit();
-        else if(page!=Settings) {
-            message.clear();
-            if(e.key==8 && !input.empty()) input.pop_back();
-            else if(e.key>=32 && e.key<127 && input.size()<24) {
-                char c=char(e.key);
-                if(c==',') c='.';
-                if(page==Number ? std::string("0123456789.-").find(c)!=std::string::npos
-                                : validName(input+c)) input+=c;
-            }
-            if(page==Search) filterNames();
+        unsigned key=e.key;
+        if(key==27) {
+            if(page==Confirm) page=Search;
+            else openPage(Closed);
+            return true;
         }
+        if(page==Confirm || page==Settings) return true;
+        if(key==13 || key==DGL_NAMESPACE::kKeyPadEnter) {
+            if(field!=Count) commitEntry(); else submit();
+            return true;
+        }
+        if(page==Search) {
+            if(key==DGL_NAMESPACE::kKeyUp) { moveSelection(-1); return true; }
+            if(key==DGL_NAMESPACE::kKeyDown) { moveSelection(1); return true; }
+            if(key==DGL_NAMESPACE::kKeyDelete) { askDelete(); return true; }
+        }
+        if(key>=DGL_NAMESPACE::kKeyPad0 && key<=DGL_NAMESPACE::kKeyPad9)
+            key='0'+key-DGL_NAMESPACE::kKeyPad0;
+        if(key==DGL_NAMESPACE::kKeyPadDecimal || key==',') key='.';
+        if(key==DGL_NAMESPACE::kKeyPadSubtract) key='-';
+        if(key==8 || key==DGL_NAMESPACE::kKeyDelete) {
+            if(replaceText) input.clear();
+            else if(!input.empty()) input.pop_back();
+        } else if(key>=32 && key<127) {
+            char c=char(key);
+            if(field!=Count) {
+                if(std::string("0123456789.-").find(c)==std::string::npos) return true;
+                if(replaceText) input.clear();
+                if(input.size()<10) input+=c;
+            } else if(validName(input+c)) input+=c;
+        } else return true;
+        invalid=replaceText=false;
+        message.clear();
+        if(page==Search) filterNames();
         return true;
     }
-    const unsigned options[5]={Keys,Units,Quantize,Sensitivity,Finish};
-    void cycle(unsigned id) { apply(id,values[id]>=spec[id].high?0:values[id]+1); }
+    static constexpr unsigned options[]={Keys,Units,Quantize,Sensitivity};
     void menuClick(double x,double y) {
         repaint();
         if(y>=780) {
-            if(x<200) { openPage(Closed); cycle(Keys); }
-            else openPage(x<400?Search:x<600?Save:Settings);
-        } else if(x<165 || x>635 || y<184 || y>596 || (x>578 && y<240)) openPage(Closed);
-        else if(page==Settings) {
-            for(unsigned j=0;j<5;++j) if(std::abs(y-273-60*j)<23) cycle(options[j]);
-        } else if(page==Search) {
-            for(unsigned j=0;j<5;++j) if(std::abs(y-327-40*j)<19) submit(j);
-            if(y>509 && y<550) {
-                if(x<400 && offset>=5) offset-=5;
-                if(x>=400 && offset+5<matches.size()) offset+=5;
+            if(x<150) { openPage(Closed); cycle(Keys); }
+            else if(x<190) browse(-1);
+            else if(x>=452 && x<492) browse(1);
+            else openPage(x<594?Search:x<688?Save:Settings);
+            return;
+        }
+        if(page==Confirm) {
+            if(y>=420 && y<=460) {
+                if(x>=222 && x<=390) page=Search;
+                if(x>=410 && x<=578) confirmDelete();
             }
-        } else if(y>=315 && y<=370) submit();
+            return;
+        }
+        if(x<125 || x>675 || y<158 || y>622 || (x>610 && y<222)) {
+            openPage(Closed); return;
+        }
+        if(page==Settings) {
+            for(unsigned j=0;j<4;++j) {
+                unsigned id=options[j];
+                if(std::abs(y-255-52*j)>18 || !available(id)) continue;
+                const int count=int(spec[id].high)+1;
+                for(int i=0;i<count;++i)
+                    if(std::abs(x-300-(i+0.5)*348/count)<174/count-3) apply(id,float(i));
+            }
+            for(unsigned i=0;i<6;++i)
+                if(std::abs(x-193-83*int(i))<36 && y>=490 && y<=570) apply(Finish,float(i));
+        } else if(page==Search) {
+            if(y>236 && y<276) {
+                message.clear();
+                if(x>=430 && x<646) bank=Bank(int(x-430)/72);
+                else if(x>367 && x<422) input.clear();
+                filterNames();
+            }
+            for(unsigned j=0;j<rows;++j) {
+                unsigned index=selected/rows*rows+j;
+                if(index>=matches.size() || std::abs(y-306-44*j)>19 || x<153 || x>647) continue;
+                selected=index;
+                if(x>=552 && !matches[index].builtin()) askDelete(); else submit();
+                return;
+            }
+            if(y>=513 && y<=549) {
+                if(x>=153 && x<=282 && selected>=rows) selected=(selected/rows-1)*rows;
+                if(x>=518 && x<=647 && (selected/rows+1)*rows<matches.size()) selected=(selected/rows+1)*rows;
+            }
+        } else if(page==Save && x>=265 && x<=535 && y>=373 && y<=417) submit();
+    }
+    void button(float x,float y,float width,const char* s,bool on=false,int color=paper) {
+        box(x-width/2,y-17,width,34,6,on?accent:0x353942);
+        label(x,y,s,10,on?0x17181c:color);
     }
     void menus() {
         box(0,780,800,48,0,0x141519);
-        const char* tabs[]={values[Keys]?"MIDI   KEYS":"MIDI   PADS","PRESETS","SAVE AS","SETTINGS"};
-        for(unsigned j=0;j<4;++j)
-            label(100+j*200,804,tabs[j],12,j==0?0xffba70:0xffffff);
-        if(page==Closed) return;
-        box(165,184,470,412,14,0x222329);
-        const char* titles[]={"","SETTINGS","SEARCH PRESETS","SAVE AS",spec[field].name};
-        label(400,218,titles[page],16,0xffffff);
-        label(603,216,"X",15,0xffffff);
-        auto button=[&](float x,float y,float width,const char* s){
-            box(x-width/2,y-17,width,34,6,0x393a42);
-            label(x,y,s,11,0xffffff);
-        };
-        if(page==Settings) {
-            const char* captions[]={"MIDI","TUNE DISPLAY","QUANTIZE","MOUSE","PANEL"};
-            for(unsigned j=0;j<5;++j) {
-                unsigned i=options[j];
-                label(284,273+j*60,captions[j],11,0xffffff);
-                button(501,273+j*60,195,spec[i].choices[int(values[i])]);
-            }
-        } else {
-            button(400,271,402,(input+"|").c_str());
-            if(page==Search) {
-                for(unsigned j=0;j<5 && offset+j<matches.size();++j)
-                    button(400,327+j*40,402,matches[offset+j].c_str());
-                if(matches.empty()) label(400,381,"No matches",12,0xffffff);
-                button(295,530,188,"PREVIOUS"); button(505,530,188,"NEXT");
-            } else {
-                button(400,342,216,page==Save?"SAVE":"APPLY");
-                label(400,410,page==Save?"Enter a new preset name":field<Pad?
-                      (values[Units]?"Semitones (MIDI 69 = A4)":"Frequency in Hz"):spec[field].unit,12,0xffffff);
-            }
+        const char* tabs[]={"MIDI   PADS","MIDI   KEYS","MIDI   UNISON"};
+        label(75,804,tabs[int(values[Keys])],11,accent);
+        box(150,787,342,34,7,0x2a2d34);
+        const auto& title=loaded.name;
+        label(321,804,title.empty()?"Init":title.c_str(),title.size()>18?9:12,paper,0.3f);
+        for(int side:{-1,1}) {
+            float x=321+side*151;
+            segment(x-3*side,798,x+3*side,804,2,accent);
+            segment(x+3*side,804,x-3*side,810,2,accent);
         }
-        if(!message.empty()) label(400,570,message.c_str(),11,0xffbd78);
+        label(543,804,"PRESETS",11,paper);
+        label(641,804,"SAVE AS",11,paper);
+        label(744,804,"SETTINGS",11,paper);
+        if(page==Closed) return;
+        beginPath(); rect(0,0,800,780); fillColor(rgb(0x080a10,0.64f)); fill();
+        if(page==Confirm) {
+            box(184,294,432,192,14,0x22252c);
+            label(400,334,"DELETE PRESET?",15,paper);
+            label(400,379,pending.c_str(),13,accent);
+            button(306,440,168,"CANCEL");
+            button(494,440,168,"DELETE",false,0xff908a);
+            return;
+        }
+        box(125,158,550,464,14,0x20232b);
+        label(400,194,page==Settings?"SETTINGS":page==Search?"PRESET LIBRARY":"SAVE PRESET",16,paper,1.3f);
+        label(634,194,"X",14,muted);
+        segment(152,222,648,222,1,0x454954);
+        if(page==Settings) {
+            const char* captions[]={"MIDI","TUNE DISPLAY","QUANTIZE","MOUSE"};
+            for(unsigned j=0;j<4;++j) {
+                unsigned id=options[j];
+                float y=255+52*j;
+                save();
+                if(!available(id)) globalAlpha(0.35f);
+                label(222,y,captions[j],10,muted);
+                const auto& s=spec[id];
+                float width=348/(s.high+1);
+                for(int i=0;i<=s.high;++i)
+                    button(300+(i+0.5f)*width,y,width-6,s.choices[i],values[id]==i);
+                restore();
+            }
+            label(400,463,"PANEL THEME",11,muted,1.5f);
+            for(unsigned i=0;i<6;++i) {
+                float x=193+83*i;
+                if(values[Finish]==i) box(x-35,489,70,51,9,accent);
+                box(x-32,492,64,45,7,themes[i].top);
+                label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
+            }
+        } else if(page==Search) {
+            box(153,236,269,40,6,0x11141b);
+            const char* banks[]={"ALL","FACTORY","USER"};
+            for(int i=0;i<3;++i) {
+                box(431+i*72,239,70,34,5,i==bank?accent:0x353942);
+                label(466+i*72,256,banks[i],8,i==bank?0x17181c:paper);
+            }
+            label(269,256,input.empty()?"Type to search...":(input+"|").c_str(),input.size()>16?8:11,input.empty()?muted:paper);
+            if(!input.empty()) label(401,256,"X",9,accent);
+            for(unsigned j=0;j<rows;++j) {
+                unsigned index=selected/rows*rows+j;
+                if(index>=matches.size()) break;
+                float y=306+j*44;
+                box(153,y-19,494,38,5,index==selected?0x464449:0x2d3039);
+                if(index==selected) box(153,y-17,4,34,2,accent);
+                label(349,y,matches[index].name.c_str(),11,paper,0.3f);
+                segment(552,y-11,552,y+11,1,0x626472);
+                if(matches[index].builtin()) label(598,y,"FACTORY",8,accent);
+                else label(598,y,"DELETE",9,0xffaaa2);
+            }
+            if(matches.empty()) label(400,387,bank==User && input.empty()?"Use SAVE AS to add a sound":"No matches",12,muted);
+            if(selected>=rows) button(217,531,128,"PREVIOUS");
+            if((selected/rows+1)*rows<matches.size()) button(583,531,128,"NEXT");
+            std::string count=std::to_string(matches.empty()?0:selected+1)+" / "+std::to_string(matches.size());
+            label(400,531,count.c_str(),11,muted);
+            if(message.empty()) label(400,584,"Click to load   /   Arrows to browse   /   Enter to load",10,muted);
+        } else {
+            label(400,275,"PRESET NAME",11,muted);
+            box(174,301,452,46,6,0x11141b);
+            label(400,324,(input+"|").c_str(),13,paper);
+            button(400,395,270,"SAVE",true);
+            label(400,467,"Choose a unique name, up to 24 characters",11,muted);
+        }
+        if(!message.empty()) label(400,584,message.c_str(),11,accent);
     }
     bool onMouse(const MouseEvent& e) override {
         if (!e.press) {
@@ -192,36 +415,51 @@ class Panel final : public UI {
             return true;
         }
         double x=e.pos.getX()*800/getWidth(), y=e.pos.getY()*828/getHeight();
+        if(active!=Count) return true;
+        if(field!=Count) {
+            const auto& c=controls[field];
+            if(std::abs(x-c.x)<=45 && std::abs(y-c.y-c.r-13)<=11) return true;
+            if(input.empty() || e.button==DGL_NAMESPACE::kMouseButtonRight) closeEntry();
+            else commitEntry();
+            if(field!=Count) { closeEntry(); return true; }
+        }
         if(page!=Closed || y>=780) { menuClick(x,y); return true; }
         unsigned id=hit(e.pos);
-        if(id<Count && !spec[id].stepped() && (e.button==2 || (e.mod&DGL_NAMESPACE::kModifierControl))) {
-            field=id; openPage(Number); return true;
-        }
-        if (id==Count || active!=Count) return false;
-        editParameter(id,true);
+        const auto now=std::chrono::steady_clock::now();
+        bool twice=id==lastClick && now-clickTime<std::chrono::milliseconds(420)
+                    && std::hypot(x-clickX,y-clickY)<6;
+        lastClick=Count;
+        if(id==Count) return false;
         const auto& s=spec[id];
-        if (e.mod&DGL_NAMESPACE::kModifierAlt) change(id,s.initial);
-        else if (s.stepped()) change(id,values[id]>=s.high ? 0 : values[id]+1);
+        if(e.button==DGL_NAMESPACE::kMouseButtonRight || (e.mod&DGL_NAMESPACE::kModifierAlt)) {
+            apply(id,s.initial);
+        } else if(s.stepped()) cycle(id);
+        else if(twice || (e.mod&DGL_NAMESPACE::kModifierControl)) startEntry(id);
         else {
+            clickX=x; clickY=y; clickTime=now; lastClick=id;
             active=id;
             lastY=e.pos.getY();
+            editParameter(id,true);
             repaint();
-            return true;
         }
-        editParameter(id,false);
         return true;
     }
     bool onMotion(const MotionEvent& e) override {
+        if(page!=Closed || field!=Count) return true;
         unsigned id=hit(e.pos);
         if (hover!=id) { hover=id; repaint(); }
         if (active==Count) return id!=Count;
         double dy=(lastY-e.pos.getY())*828/getHeight();
         lastY=e.pos.getY();
+        if(!available(active)) return true;
+        if(std::abs(e.pos.getY()*828/getHeight()-clickY)>2) lastClick=Count;
         adjust(active,dy*(values[Sensitivity]==0?0.12:values[Sensitivity]==1?0.5:1.0)/(active<Pad ? 480 : 180),e.mod & DGL_NAMESPACE::kModifierShift);
         return true;
     }
     bool onScroll(const ScrollEvent& e) override {
-        if(page!=Closed) return true;
+        lastClick=Count;
+        if(page==Search && e.delta.getY()!=0) moveSelection(e.delta.getY()<0 ? 1 : -1);
+        if(page!=Closed || field!=Count) return true;
         unsigned id=hit(e.pos);
         if (id==Count || active!=Count || spec[id].stepped()) return false;
         editParameter(id,true);
@@ -363,11 +601,26 @@ class Panel final : public UI {
     }
     void knob(unsigned id) {
         auto [x,y,r,name]=controls[id];
+        if(!available(id)) {
+            dot(x,y,r,black()?0x45464c:0x939597);
+            dot(x,y,r-3,black()?0x36373c:0xb8babc);
+            pointer(x,y,r-4,(position(id)-0.5f)*pi*5/3,black()?0x727379:0x87888a,2);
+            label(x,y+r+13,name,11,black()?0x94959b:0x626367);
+            return;
+        }
         float a=(position(id)-0.5f)*pi*5/3;
         if (id<Pad) tuner(x,y,r,a);
         else if (id>=RateA && id<=Volume) chickenHead(x,y,r,a);
         else dial(x,y,r,a);
-        bool readout=hover==id || active==id;
+        if(field==id) {
+            float cy=y+r+13;
+            box(x-45,cy-10,90,20,4,invalid?0xff7766:accent);
+            box(x-43,cy-8,86,16,3,replaceText?0x455b79:0x11151c);
+            const auto text=input+(replaceText?"":"|");
+            label(x,cy,text.c_str(),text.size()>8?8:10,paper,0);
+            return;
+        }
+        bool readout=(hover==id && page==Closed && field==Count) || active==id;
         char s[32];
         if (id<Pad && values[Units]) std::snprintf(s,sizeof s,"%.2f st",note(values,id));
         else if (id<Pad) std::snprintf(s,sizeof s,"%.2f Hz",hz(note(values,id)));
@@ -376,6 +629,13 @@ class Panel final : public UI {
     }
     void contact(unsigned i) {
         auto [x,y,r,name]=controls[Pad+i];
+        if(!available(Pad+i)) {
+            box(x-r,y-51,2*r,104,9,black()?0x414248:0x98989a);
+            for(float dy : {-12.f,28.f}) dot(x,y+dy,17,black()?0x55565b:0xbebec0);
+            char n[]={char('1'+i),0};
+            label(x,y-41,n,11,0xdedede);
+            return;
+        }
         bool on=values[Pad+i]>0.5f;
         box(x-r,y-51,2*r,104,9,on ? 0x833826 : black()?0xeeeeee:ink);
         char s[]={char('1'+i),0};
@@ -415,13 +675,12 @@ class Panel final : public UI {
 
         label(707,271,"DRONE SYNTH",12,ink,1.8f);
         label(707,288,"wavelogik",10.0f,ink,1.5f);
-        // Two additional controls occupy the free space on the left.
         knob(Glide);
+        save();
+        if(!available(Quantize)) globalAlpha(0.35f);
         label(138,241,"SNAP",10); toggle(Quantize,values[Quantize]?-1:1);
         label(138,289,"FREE",10);
-        box(70,305,62,20,10,0x535356);
-        dot(81,315,7,0xf7f8f6); dot(121,315,7,0xe29aa3);
-        dot(101,315,7,0x111111); dot(values[Finish]==2?101:values[Finish]?121:81,315,3,black()?0xffffff:ink);
+        restore();
         for(unsigned j=0;j<2;++j) { knob(Hold+j); knob(Pitch+j); }
         label(352,262,"TOTAL FB"); label(448,262,"VIBRATO");
         toggle(Total,values[Total]?-1:1); toggle(Vibrato,values[Vibrato]?-1:1);
@@ -455,9 +714,9 @@ class Panel final : public UI {
     void onNanoDisplay() override {
         save(); scale(getWidth()/800.f,getHeight()/828.f);
         fontFace("Panel");
-        bool rose=values[Finish]==1;
+
         beginPath(); rect(0,0,800,780);
-        fillPaint(linearGradient(0,0,760,780,rgb(black()?0x222327:rose?0xf0b1b8:0xffffff),rgb(black()?0x222327:rose?0xd5939b:0xe6e9e9)));
+        fillPaint(linearGradient(0,0,760,780,rgb(theme().top),rgb(theme().bottom)));
         fill();
         beginPath(); roundedRect(2,2,796,776,5);
         strokePaint(boxGradient(0,0,800,780,6,9,rgb(0xffffff,0.6f),rgb(ink,0.45f)));
@@ -473,7 +732,6 @@ public:
         createFontFromMemory("Panel",font,sizeof font,false);
         makeSteel();
         setGeometryConstraints(600,621,true);
-        controls[Finish]={101,315,30,""};
         controls[Switch]={400,363,15,""};
         controls[Total]={352,289,15,""};
         controls[Vibrato]={448,289,15,""};

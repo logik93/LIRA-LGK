@@ -1,4 +1,5 @@
 #include "../Engine.hpp"
+#include "../Factory.hpp"
 #include <cassert>
 #include <iostream>
 
@@ -106,7 +107,93 @@ static void keyboardTest() {
     assert(std::abs(e.pitch(0)-33)<1e-5);
 }
 
+static void unisonTest() {
+    Engine e;
+    float l,r;
+    e.params[Keys]=UnisonMode;
+    e.params[Pitch]=1.25f;
+    e.params[Tune+7]=69.125f;
+    e.params[Hold]=100;
+    e.params[Pad+5]=1;
+    e.prepare(48000);
+    e.process(l,r);
+    assert(l==0 && r==0);
+
+    auto settle=[&](int transpose) {
+        for(int block=0;block<100;++block) {
+            e.beginBlock();
+            for(int i=0;i<256;++i) e.process(l,r);
+        }
+        for(unsigned i=0;i<8;++i)
+            assert(std::abs(e.pitch(i)-note(e.params,i)-transpose)<1e-6);
+    };
+    e.midi(0x90,60,90);
+    settle(0);
+    e.midi(0x91,67,127);
+    e.process(l,r);
+    assert(e.pitch(0)>34.25 && e.pitch(0)<34.27);
+    settle(7);
+    e.midi(0x90,72,80);
+    settle(12);
+    e.midi(0x90,72,0);
+    settle(7);
+    e.midi(0xb1,123,0);
+    settle(0);
+    e.params[Tune+3]+=0.55f;
+    e.midi(0x90,57,85);
+    e.midi(0x80,60,0);
+    settle(-3);
+    e.midi(0x80,57,0);
+    settle(-3);
+    assert(std::abs(l)+std::abs(r)<1e-6);
+
+    e.midi(0x90,64,127);
+    e.params[Keys]=KeysMode;
+    e.beginBlock();
+    e.params[Keys]=UnisonMode;
+    e.beginBlock();
+    e.midi(0x90,72,127);
+    e.midi(0x80,72,0);
+    e.process(l,r);
+    assert(std::abs(l)+std::abs(r)<1e-6);
+    for(unsigned i=0;i<8;++i) {
+        assert(!enabled(Tune+i,KeysMode) && enabled(Tune+i,UnisonMode));
+        assert(!enabled(Pad+i,UnisonMode) && enabled(Pad+i,PadsMode));
+    }
+    assert(!enabled(Pitch,KeysMode) && enabled(Pitch,UnisonMode));
+    assert(!enabled(Hold,UnisonMode) && enabled(Volume,KeysMode));
+    std::cout << "Unison, legato, priority, mode changes and control availability OK\n";
+}
+
+static void factoryTest() {
+    for (const auto& patch : factory) {
+        Engine e;
+        e.params=patch.sound();
+        for(unsigned i=0;i<Count;++i)
+            assert(spec[i].limit(e.params[i])==e.params[i]);
+        e.prepare(48000);
+        float l,r;
+        for(int i=0;i<512;++i) {
+            e.process(l,r);
+            assert(l==0 && r==0);
+        }
+        e.params[Keys]=UnisonMode;
+        e.beginBlock();
+        e.midi(144,60,110);
+        double energy=0;
+        for(int i=0;i<96000;++i) {
+            e.process(l,r);
+            assert(std::abs(l)<=1 && std::abs(r)<=1);
+            energy+=l*l+r*r;
+        }
+        assert(energy>1);
+        std::cout << patch.name << " OK\n";
+    }
+}
+
 int main() {
+    factoryTest();
+    unisonTest();
     keyboardTest();
     for(double rate : {44100.,48000.,96000.,192000.}) glideTest(rate);
     continuityTest();

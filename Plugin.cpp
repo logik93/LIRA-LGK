@@ -9,7 +9,7 @@ public:
     const char* getLabel() const override { return "LyraLGK"; }
     const char* getMaker() const override { return "wavelogik"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(1,2,0); }
+    uint32_t getVersion() const override { return d_version(1,3,0); }
 
     void initAudioPort(bool input, uint32_t index, AudioPort& port) override {
         port.groupId = kPortGroupStereo;

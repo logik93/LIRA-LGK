@@ -59,7 +59,34 @@ class Engine {
     double current[Count]{}, pairs[4]{}, target[8]{}, glide = 0;
     Voice voices[8]{};
     Tap taps[2];
-    bool keyboard=false;
+    int mode=-1;
+    // At most one held key per (channel, note). No heap work on note events.
+    struct Held { unsigned id; float strength; };
+    std::array<Held,16*128> held{};
+    unsigned heldCount=0;
+    int transpose=0;
+
+    void unisonEvent(unsigned channel, unsigned command, unsigned key, unsigned value) {
+        const bool panic=command==0xb0 && (key==120 || key==123);
+        if(!panic && command!=0x90 && command!=0x80) return;
+        const unsigned id=128*channel+key;
+        auto end=std::remove_if(held.begin(),held.begin()+heldCount,[=](Held h) {
+            return panic ? h.id/128==channel : h.id==id;
+        });
+        heldCount=unsigned(end-held.begin());
+        if(command==0x90 && value) held[heldCount++]={id,value/127.f};
+        if(!heldCount) {
+            std::fill_n(velocity,8,0);
+            return; // Keep the last pitch through the release.
+        }
+        const auto latest=held[heldCount-1];
+        transpose=int(latest.id%128)-60;
+        for(unsigned i=0;i<8;++i) {
+            target[i]=note(params,i)+transpose;
+            if(voices[i].level<0.0001) voices[i].pitch=target[i];
+            velocity[i]=latest.strength;
+        }
+    }
     int assigned[8]{};
     unsigned cursor=0;
     float gates[16][8]{}, velocity[8]{};
@@ -79,26 +106,33 @@ public:
         std::fill_n(pairs,4,0);
         lfoA = lfoB = vibrato = total = 0;
         std::copy(params.begin(), params.end(), current);
-        keyboard=!params[Keys];
+        mode=-1;
         beginBlock();
         for (unsigned i=0; i<8; ++i) voices[i] = {0, target[i], 0};
     }
     void beginBlock() {
-        if (keyboard != bool(params[Keys])) {
-            keyboard=params[Keys];
+        if (mode != int(params[Keys])) {
+            mode=int(params[Keys]);
+            transpose=0;
+            heldCount=0;
             for(auto& row:gates) std::fill_n(row,8,0);
             std::fill_n(velocity,8,0);
             std::fill_n(assigned,8,-1);
             cursor=0;
         }
         glide = coefficient(params[Glide]);
-        for (unsigned i=0; i<8; ++i) target[i] = keyboard && assigned[i]>=0 ? assigned[i]%128 : note(params,i);
+        for (unsigned i=0; i<8; ++i) target[i] = mode==KeysMode && assigned[i]>=0 ? assigned[i]%128 : note(params,i)+transpose;
     }
     double pitch(unsigned i) const { return voices[i].pitch; }
 
     void midi(unsigned status, unsigned key, unsigned value) {
         unsigned command = status & 0xf0;
-        if (keyboard) {
+        if (key>127 || value>127) return;
+        if (mode==UnisonMode) {
+            unisonEvent(status&15,command,key,value);
+            return;
+        }
+        if (mode==KeysMode) {
             const int id=int((status&15)*128+key);
             if (command==0xb0 && (key==120 || key==123)) {
                 for(unsigned i=0;i<8;++i)
@@ -164,7 +198,7 @@ public:
                 const int fast = params[Fast+j] > 0;
                 double gate = std::max(double(std::max(params[Pad+i],velocity[i])),
                                        p[Hold+i/4]*0.01);
-                if(keyboard) gate=velocity[i];
+                if(mode!=PadsMode) gate=velocity[i];
                 v.level += (gate-v.level)*(gate>v.level ? attack[fast] : release[fast]);
                 double sample = v.process(target[i],glide,fm,sharp*sharp,rate);
                 next[j] += sample*0.5;

@@ -18,7 +18,7 @@ struct Spec {
     const char* symbol;
     float low, high, initial;
     const char* unit = "";
-    const char* choices[3] = {};
+    const char* choices[6] = {};
     bool stepped() const { return choices[0] != nullptr; }
     float limit(float x) const {
         return std::clamp(stepped() ? std::round(x) : x, low, high);
@@ -54,8 +54,8 @@ inline constexpr Spec spec[] = {
     {"Wave","Wave",0,1,0,"",{"TRI","SQR"}},
     {"Drive","Drive",0,100,30,"%"}, {"Dist Mix","DistMix",0,100,20,"%"},
     {"Volume","Volume",0,100,70,"%"},
-    {"Panel","Panel",0,2,2,"",{"WHITE","ROSE","BLACK"}},
-    {"MIDI keyboard","Keys",0,1,0,"",{"PADS","KEYS"}},
+    {"Panel","Panel",0,5,2,"",{"WHITE","ROSE","BLACK","MINT","INDIGO","AMBER"}},
+    {"MIDI mode","Keys",0,2,0,"",{"PADS","KEYS","UNISON"}},
     {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
     {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}}
 };
@@ -64,6 +64,11 @@ inline constexpr Spec spec[] = {
 #undef ROUTE
 static_assert(sizeof(spec)/sizeof(Spec)==Count);
 using Values = std::array<float,Count>;
+enum MidiMode { PadsMode, KeysMode, UnisonMode };
+inline bool enabled(unsigned id, float mode) {
+    if(mode!=PadsMode && ((id>=Pad && id<Fast) || (id>=Hold && id<Switch))) return false;
+    return mode!=KeysMode || !(id<Pad || id==Pitch || id==Pitch+1 || id==Quantize || id==Units);
+}
 inline Values defaults() {
     Values p{};
     for (unsigned i=0; i<Count; ++i) p[i]=spec[i].initial;
