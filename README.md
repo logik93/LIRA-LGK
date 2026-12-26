@@ -4,8 +4,9 @@
 
 Tune each oscillator independently, couple pairs through FM and shape the result with a dual modulated delay and soft saturation. Pitch changes are smoothed at audio rate. The oscillators keep running through gate changes, edits and automation.
 
-[Download LYRA-LGK 1.1.0](https://github.com/logik93/LIRA-LGK/releases/tag/v1.1.0) · [Build from source](BUILD.md)
+[Build from source](BUILD.md)
 
+<img src="docs/black.png" width="70%" alt="Black finish">
 <p>
 <img src="docs/white.png" width="49%" alt="LYRA-LGK in white">
 <img src="docs/rose.png" width="49%" alt="LYRA-LGK in rose">
@@ -29,6 +30,14 @@ The editor requires OpenGL. Linux builds target glibc 2.38 or newer with X11 or 
 
 ## Playing
 
+**MIDI KEYS** plays the incoming DAW pitches directly with eight-voice polyphony. The ninth note replaces a voice in round-robin order. In this mode TUNE, PITCH, HOLD and latches do not control the sounding notes. Switch back to **MIDI PADS** for manual tuning.
+
+**SAVE AS** stores a new sound under a unique name. Use up to 24 ASCII letters, numbers, spaces, underscores or hyphens. **PRESETS** filters names as you type. Click a result or press Enter to load it. Files are shared between formats in the user home folder under `.lyra-lgk/presets`. Sounds include latches but leave MIDI mode, display, sensitivity and color unchanged.
+
+**SETTINGS** selects MIDI mode, Hz or semitone display, quantization, mouse sensitivity and a white, rose or black panel. Right-click or Ctrl-click a knob to enter a value. Press Enter to apply or Escape to cancel. Semitone values use MIDI numbering (69 = 440 Hz). TUNE includes bank transposition and SNAP rounds the resulting pitch. The host must forward keyboard events to the editor.
+
+### Pad mode
+
 Click either metal contact in a numbered strip to latch the voice. Click again to release. MIDI notes **36–43** trigger voices **1–8** with velocity. TUNE sets the pitch independently of the trigger note. A voice stays audible while its latch, MIDI gate or bank HOLD is active.
 
 | Control | Function |
@@ -46,9 +55,9 @@ Click either metal contact in a numbered strip to latch the voice. Click again t
 | HYPER LFO | Combine two oscillators with AND or OR. SYNC lets A modulate the rate of B. |
 | MOD DELAY | Independent times and modulation depths for left and right. Select self-modulation, off or LFO, and triangle or square modulation. FB controls feedback. MIX sets the wet level. |
 | DISTORTION | DRIVE sets saturation. MIX blends the processed signal. VOLUME sets the output level. |
-| Two-color switch | Select white or rose under GLIDE. |
+| Three-color switch | Select white, rose or black under GLIDE. |
 
-Drag vertically to adjust a knob. Hold **Shift** for fine adjustment. On TUNE and PITCH the wheel moves 10 cents per step, or **one cent** with Shift. Click switches to cycle positions. Right-click a parameter to reset it.
+Drag vertically to adjust a knob. Hold **Shift** for fine adjustment. On TUNE and PITCH the wheel moves 10 cents per step, or **one cent** with Shift. Click switches to cycle positions. Alt-click a parameter to reset it.
 
 ## Credits and licensing
 

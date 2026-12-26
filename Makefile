@@ -18,6 +18,8 @@ test:
 	mkdir -p build
 	$(CXX) -std=c++17 -O2 -Wall -Wextra -pedantic tests/dsp.cpp -o build/test
 	./build/test
+	$(CXX) -std=c++17 tests/presets.cpp -o build/test-presets
+	HOME=$$(mktemp -d) ./build/test-presets
 
 $(DPF_BUILD_DIR)/Editor.cpp.o: build/font.inc
 build/font.inc: assets/Orbitron.ttf

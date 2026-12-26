@@ -10,7 +10,7 @@ enum Id : unsigned {
     Source = Mod+4, Pitch = Source+4, Hold = Pitch+2, Switch = Hold+2,
     Total, Vibrato, Quantize, Glide, RateA, RateB, Logic, Link,
     Time1, Time2, Feedback, DelayMix, Depth1, Depth2, DelaySource, Wave,
-    Drive, DistMix, Volume, Finish, Count
+    Drive, DistMix, Volume, Finish, Keys, Units, Sensitivity, Count
 };
 
 struct Spec {
@@ -54,7 +54,10 @@ inline constexpr Spec spec[] = {
     {"Wave","Wave",0,1,0,"",{"TRI","SQR"}},
     {"Drive","Drive",0,100,30,"%"}, {"Dist Mix","DistMix",0,100,20,"%"},
     {"Volume","Volume",0,100,70,"%"},
-    {"Panel","Panel",0,1,0,"",{"WHITE","ROSE"}}
+    {"Panel","Panel",0,2,2,"",{"WHITE","ROSE","BLACK"}},
+    {"MIDI keyboard","Keys",0,1,0,"",{"PADS","KEYS"}},
+    {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
+    {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}}
 };
 #undef KNOB
 #undef BUTTON

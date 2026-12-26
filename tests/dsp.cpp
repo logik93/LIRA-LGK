@@ -80,7 +80,34 @@ static void midiTest() {
     }
 }
 
+static void keyboardTest() {
+    Engine e;
+    e.params[Keys]=1;
+    e.prepare(48000);
+    float l,r;
+    for(int k=0;k<8;++k) {
+        e.midi(144,60+k,110);
+        e.beginBlock();
+        e.process(l,r);
+        assert(e.pitch(k)==60+k);
+    }
+    for(int i=0;i<5000;++i) e.process(l,r);
+    e.midi(144,80,127);
+    e.midi(128,60,0);
+    for(int i=0;i<24000;++i) e.process(l,r);
+    assert(std::abs(e.pitch(0)-80)<1e-5);
+    e.midi(176,123,0);
+    for(int i=0;i<24000;++i) e.process(l,r);
+    assert(std::abs(l)+std::abs(r)<1e-7);
+    e.params[Keys]=0;
+    e.beginBlock();
+    e.midi(144,36,127);
+    for(int i=0;i<24000;++i) e.process(l,r);
+    assert(std::abs(e.pitch(0)-33)<1e-5);
+}
+
 int main() {
+    keyboardTest();
     for(double rate : {44100.,48000.,96000.,192000.}) glideTest(rate);
     continuityTest();
     midiTest();

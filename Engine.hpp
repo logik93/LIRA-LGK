@@ -59,6 +59,9 @@ class Engine {
     double current[Count]{}, pairs[4]{}, target[8]{}, glide = 0;
     Voice voices[8]{};
     Tap taps[2];
+    bool keyboard=false;
+    int assigned[8]{};
+    unsigned cursor=0;
     float gates[16][8]{}, velocity[8]{};
 
     double coefficient(double ms) const { return -std::expm1(-1000/(ms*rate)); }
@@ -76,17 +79,51 @@ public:
         std::fill_n(pairs,4,0);
         lfoA = lfoB = vibrato = total = 0;
         std::copy(params.begin(), params.end(), current);
+        keyboard=!params[Keys];
         beginBlock();
         for (unsigned i=0; i<8; ++i) voices[i] = {0, target[i], 0};
     }
     void beginBlock() {
+        if (keyboard != bool(params[Keys])) {
+            keyboard=params[Keys];
+            for(auto& row:gates) std::fill_n(row,8,0);
+            std::fill_n(velocity,8,0);
+            std::fill_n(assigned,8,-1);
+            cursor=0;
+        }
         glide = coefficient(params[Glide]);
-        for (unsigned i=0; i<8; ++i) target[i] = note(params,i);
+        for (unsigned i=0; i<8; ++i) target[i] = keyboard && assigned[i]>=0 ? assigned[i]%128 : note(params,i);
     }
     double pitch(unsigned i) const { return voices[i].pitch; }
 
     void midi(unsigned status, unsigned key, unsigned value) {
         unsigned command = status & 0xf0;
+        if (keyboard) {
+            const int id=int((status&15)*128+key);
+            if (command==0xb0 && (key==120 || key==123)) {
+                for(unsigned i=0;i<8;++i)
+                    if(assigned[i]>=0 && assigned[i]/128==id/128) velocity[i]=0;
+                return;
+            }
+            if(command!=0x90 && command!=0x80) return;
+            unsigned slot=cursor;
+            for(unsigned n=0;n<8;++n) {
+                unsigned i=(cursor+n)%8;
+                if(!velocity[i]) { slot=i; break; }
+            }
+            for(unsigned i=0;i<8;++i)
+                if(assigned[i]==id) {slot=i; break;}
+            if(command==0x80 || !value) {
+                if(assigned[slot]==id) velocity[slot]=0;
+                return;
+            }
+            if(voices[slot].level<0.0001) voices[slot].pitch=key;
+            assigned[slot]=id;
+            target[slot]=key;
+            velocity[slot]=value/127.f;
+            cursor=(slot+1)%8;
+            return;
+        }
         auto& channel = gates[status & 15];
         if (command == 0xb0 && (key == 120 || key == 123))
             std::fill_n(channel,8,0);
@@ -127,6 +164,7 @@ public:
                 const int fast = params[Fast+j] > 0;
                 double gate = std::max(double(std::max(params[Pad+i],velocity[i])),
                                        p[Hold+i/4]*0.01);
+                if(keyboard) gate=velocity[i];
                 v.level += (gate-v.level)*(gate>v.level ? attack[fast] : release[fast]);
                 double sample = v.process(target[i],glide,fm,sharp*sharp,rate);
                 next[j] += sample*0.5;

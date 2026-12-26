@@ -1,6 +1,8 @@
 #include "DistrhoUI.hpp"
 #include "Parameters.hpp"
 #include <cstdio>
+#include "Presets.hpp"
+#include <sstream>
 
 START_NAMESPACE_DISTRHO
 using namespace lgk;
@@ -36,8 +38,8 @@ class Panel final : public UI {
         change(id,logScale(id) ? s.low*std::pow(s.high/s.low,t) : s.low+t*(s.high-s.low));
     }
     unsigned hit(const DGL_NAMESPACE::Point<double>& pos) const {
-        double x=pos.getX()*800/getWidth(), y=pos.getY()*780/getHeight();
-        for (unsigned i=0; i<Count; ++i) {
+        double x=pos.getX()*800/getWidth(), y=pos.getY()*828/getHeight();
+        for (unsigned i=0; i<=Finish; ++i) {
             const auto& c=controls[i];
             bool pad = i>=Pad && i<Fast;
             if (std::abs(x-c.x)<=c.r+3 && std::abs(y-c.y)<=(pad ? 50 : c.r+4))
@@ -48,6 +50,139 @@ class Panel final : public UI {
     void parameterChanged(uint32_t id, float value) override {
         if (id<Count) { values[id]=spec[id].limit(value); repaint(); }
     }
+    enum Page { Closed, Settings, Search, Save, Number };
+    Page page=Closed;
+    unsigned field=0, offset=0;
+    std::string input, message;
+    std::vector<std::string> names, matches;
+    bool black() const { return values[Finish]==2; }
+    void apply(unsigned i,float v) {
+        editParameter(i,true); change(i,v); editParameter(i,false);
+    }
+    void filterNames() {
+        matches.clear(); offset=0;
+        auto lower=[](std::string s){
+            for(char& c:s) if(c>='A'&&c<='Z') c+='a'-'A';
+            return s;
+        };
+        for(auto& n:names) if(lower(n).find(lower(input))!=std::string::npos) matches.push_back(n);
+    }
+    void openPage(Page next) {
+        page=next; input.clear(); message.clear(); repaint();
+        if(next!=Search) return;
+        names.clear();
+        try {
+            if(fs::exists(library())) for(auto& entry:fs::directory_iterator(library())) {
+                auto p=entry.path();
+                auto s=p.stem().string();
+                if(p.extension()==".lgk" && s.find("sound-")==0 && validName(s.substr(6)))
+                    names.push_back(s.substr(6));
+            }
+        } catch(...) { message="Cannot read presets"; }
+        std::sort(names.begin(),names.end());
+        filterNames();
+    }
+    void submit(unsigned row=0) {
+        try {
+            if(page==Save) {
+                if(!savePreset(input,values)) { message="Choose a new name or check folder access"; return; }
+            } else if(page==Search) {
+                if(offset+row>=matches.size()) return;
+                auto v=values;
+                if(!loadPreset(matches[offset+row],v)) { message="Invalid preset"; return; }
+                for(unsigned i=0;i<Finish;++i) apply(i,v[i]);
+            } else if(page==Number) {
+                std::istringstream parser(input);
+                parser.imbue(std::locale::classic());
+                double v;
+                message="Invalid or out of range";
+                if(!(parser>>v) || !parser.eof()) return;
+                if(field<Pad) {
+                    if(!values[Units]) {
+                        if(v<=0) return;
+                        v=69+12*std::log2(v/440);
+                    }
+                    v-=values[Pitch+field/4];
+                }
+                if(!(v>=spec[field].low && v<=spec[field].high)) return;
+                apply(field,v);
+            }
+            openPage(Closed);
+        } catch(...) { message="File access failed"; }
+    }
+    bool onKeyboard(const KeyboardEvent& e) override {
+        if(page==Closed) return false;
+        if(!e.press) return true;
+        repaint();
+        if(e.key==27) openPage(Closed);
+        else if(e.key==13 || e.key==DGL_NAMESPACE::kKeyPadEnter) submit();
+        else if(page!=Settings) {
+            message.clear();
+            if(e.key==8 && !input.empty()) input.pop_back();
+            else if(e.key>=32 && e.key<127 && input.size()<24) {
+                char c=char(e.key);
+                if(c==',') c='.';
+                if(page==Number ? std::string("0123456789.-").find(c)!=std::string::npos
+                                : validName(input+c)) input+=c;
+            }
+            if(page==Search) filterNames();
+        }
+        return true;
+    }
+    const unsigned options[5]={Keys,Units,Quantize,Sensitivity,Finish};
+    void cycle(unsigned id) { apply(id,values[id]>=spec[id].high?0:values[id]+1); }
+    void menuClick(double x,double y) {
+        repaint();
+        if(y>=780) {
+            if(x<200) { openPage(Closed); cycle(Keys); }
+            else openPage(x<400?Search:x<600?Save:Settings);
+        } else if(x<165 || x>635 || y<184 || y>596 || (x>578 && y<240)) openPage(Closed);
+        else if(page==Settings) {
+            for(unsigned j=0;j<5;++j) if(std::abs(y-273-60*j)<23) cycle(options[j]);
+        } else if(page==Search) {
+            for(unsigned j=0;j<5;++j) if(std::abs(y-327-40*j)<19) submit(j);
+            if(y>509 && y<550) {
+                if(x<400 && offset>=5) offset-=5;
+                if(x>=400 && offset+5<matches.size()) offset+=5;
+            }
+        } else if(y>=315 && y<=370) submit();
+    }
+    void menus() {
+        box(0,780,800,48,0,0x141519);
+        const char* tabs[]={values[Keys]?"MIDI   KEYS":"MIDI   PADS","PRESETS","SAVE AS","SETTINGS"};
+        for(unsigned j=0;j<4;++j)
+            label(100+j*200,804,tabs[j],12,j==0?0xffba70:0xffffff);
+        if(page==Closed) return;
+        box(165,184,470,412,14,0x222329);
+        const char* titles[]={"","SETTINGS","SEARCH PRESETS","SAVE AS",spec[field].name};
+        label(400,218,titles[page],16,0xffffff);
+        label(603,216,"X",15,0xffffff);
+        auto button=[&](float x,float y,float width,const char* s){
+            box(x-width/2,y-17,width,34,6,0x393a42);
+            label(x,y,s,11,0xffffff);
+        };
+        if(page==Settings) {
+            const char* captions[]={"MIDI","TUNE DISPLAY","QUANTIZE","MOUSE","PANEL"};
+            for(unsigned j=0;j<5;++j) {
+                unsigned i=options[j];
+                label(284,273+j*60,captions[j],11,0xffffff);
+                button(501,273+j*60,195,spec[i].choices[int(values[i])]);
+            }
+        } else {
+            button(400,271,402,(input+"|").c_str());
+            if(page==Search) {
+                for(unsigned j=0;j<5 && offset+j<matches.size();++j)
+                    button(400,327+j*40,402,matches[offset+j].c_str());
+                if(matches.empty()) label(400,381,"No matches",12,0xffffff);
+                button(295,530,188,"PREVIOUS"); button(505,530,188,"NEXT");
+            } else {
+                button(400,342,216,page==Save?"SAVE":"APPLY");
+                label(400,410,page==Save?"Enter a new preset name":field<Pad?
+                      (values[Units]?"Semitones (MIDI 69 = A4)":"Frequency in Hz"):spec[field].unit,12,0xffffff);
+            }
+        }
+        if(!message.empty()) label(400,570,message.c_str(),11,0xffbd78);
+    }
     bool onMouse(const MouseEvent& e) override {
         if (!e.press) {
             if (active==Count) return false;
@@ -56,11 +191,16 @@ class Panel final : public UI {
             repaint();
             return true;
         }
+        double x=e.pos.getX()*800/getWidth(), y=e.pos.getY()*828/getHeight();
+        if(page!=Closed || y>=780) { menuClick(x,y); return true; }
         unsigned id=hit(e.pos);
+        if(id<Count && !spec[id].stepped() && (e.button==2 || (e.mod&DGL_NAMESPACE::kModifierControl))) {
+            field=id; openPage(Number); return true;
+        }
         if (id==Count || active!=Count) return false;
         editParameter(id,true);
         const auto& s=spec[id];
-        if (e.button==DGL_NAMESPACE::kMouseButtonRight) change(id,s.initial);
+        if (e.mod&DGL_NAMESPACE::kModifierAlt) change(id,s.initial);
         else if (s.stepped()) change(id,values[id]>=s.high ? 0 : values[id]+1);
         else {
             active=id;
@@ -75,12 +215,13 @@ class Panel final : public UI {
         unsigned id=hit(e.pos);
         if (hover!=id) { hover=id; repaint(); }
         if (active==Count) return id!=Count;
-        double dy=(lastY-e.pos.getY())*780/getHeight();
+        double dy=(lastY-e.pos.getY())*828/getHeight();
         lastY=e.pos.getY();
-        adjust(active,dy/(active<Pad ? 480 : 180),e.mod & DGL_NAMESPACE::kModifierShift);
+        adjust(active,dy*(values[Sensitivity]==0?0.12:values[Sensitivity]==1?0.5:1.0)/(active<Pad ? 480 : 180),e.mod & DGL_NAMESPACE::kModifierShift);
         return true;
     }
     bool onScroll(const ScrollEvent& e) override {
+        if(page!=Closed) return true;
         unsigned id=hit(e.pos);
         if (id==Count || active!=Count || spec[id].stepped()) return false;
         editParameter(id,true);
@@ -94,7 +235,7 @@ class Panel final : public UI {
 
     static Color rgb(int c,float a=1) { return Color(c>>16,(c>>8)&255,c&255,a); }
     void strokeInk(float w=1.55f,int c=ink) {
-        strokeWidth(w); strokeColor(rgb(c)); stroke();
+        strokeWidth(w); strokeColor(rgb(black() && c==ink ? 0xf2eeec:c)); stroke();
     }
     void box(float x,float y,float w,float h,float r,int c) {
         beginPath(); roundedRect(x,y,w,h,r); fillColor(rgb(c)); fill();
@@ -115,7 +256,7 @@ class Panel final : public UI {
     void label(float x,float y,const char* s,float size=11.6f,int c=ink,float spacing=0.65f) {
         fontSize(size*1.14f); textLetterSpacing(spacing);
         textAlign(ALIGN_CENTER|ALIGN_MIDDLE);
-        fillColor(rgb(c)); text(x,y,s);
+        fillColor(rgb(black() && c==ink ? 0xf2eeec:c)); text(x,y,s);
         if (size>=10) text(x+0.38f,y,s);
     }
     void segment(float x,float y,float endX,float endY,float w=1.6f,int c=ink) {
@@ -124,7 +265,7 @@ class Panel final : public UI {
     void arrow(float x,float y,float angle) {
         save(); translate(x,y); rotate(angle);
         beginPath(); moveTo(0,0); lineTo(-4.4f,-8); lineTo(4.4f,-8);
-        closePath(); fillColor(rgb(ink)); fill(); restore();
+        closePath(); fillColor(rgb(black()?0xffffff:ink)); fill(); restore();
     }
     void badge(float x,float y,const char* s) {
         box(x-55,y-1,110,21,5,ink);
@@ -186,7 +327,7 @@ class Panel final : public UI {
     void dial(float x,float y,float r,float a) {
         for(int i=0;i<7;++i) {
             float t=(i-3)*pi/4;
-            dot(x+std::sin(t)*(r+4),y-std::cos(t)*(r+4),2.6f,ink);
+            dot(x+std::sin(t)*(r+4),y-std::cos(t)*(r+4),2.6f,black()?0xeeeeee:ink);
         }
         shadow(x,y,r);
         dot(x,y,r,0x100f10);
@@ -210,7 +351,7 @@ class Panel final : public UI {
             float angle=(i-5)*pi/6;
             char s[4]; std::snprintf(s,sizeof s,"%d",i);
             save(); translate(x,y); rotate(angle);
-            label(0,8-r,s,6.6f,ink,0); restore();
+            label(0,8-r,s,6.6f,0x111111,0); restore();
         }
         dot(x,y,r-11,0x131014);
         for(int i=0;i<48;++i) {
@@ -228,16 +369,17 @@ class Panel final : public UI {
         else dial(x,y,r,a);
         bool readout=hover==id || active==id;
         char s[32];
-        if (id<Pad) std::snprintf(s,sizeof s,"%.2f Hz",hz(note(values,id)));
+        if (id<Pad && values[Units]) std::snprintf(s,sizeof s,"%.2f st",note(values,id));
+        else if (id<Pad) std::snprintf(s,sizeof s,"%.2f Hz",hz(note(values,id)));
         else std::snprintf(s,sizeof s,"%.2f %s",values[id],spec[id].unit);
         label(x,y+r+13,readout?s:name,readout ? 10.5f : 12.0f);
     }
     void contact(unsigned i) {
         auto [x,y,r,name]=controls[Pad+i];
         bool on=values[Pad+i]>0.5f;
-        box(x-r,y-51,2*r,104,9,on ? 0x833826 : ink);
+        box(x-r,y-51,2*r,104,9,on ? 0x833826 : black()?0xeeeeee:ink);
         char s[]={char('1'+i),0};
-        label(x,y-41,s,12,0xfaf8f5);
+        label(x,y-41,s,12,black()&&!on?0x111111:0xfaf8f5);
         for(float dy : {-12.f,28.f}) {
             dot(x,y+dy,19,0x080708);
             metal(x,y+dy,17.8f);
@@ -277,9 +419,9 @@ class Panel final : public UI {
         knob(Glide);
         label(138,241,"SNAP",10); toggle(Quantize,values[Quantize]?-1:1);
         label(138,289,"FREE",10);
-        box(70,305,62,20,10,ink);
+        box(70,305,62,20,10,0x535356);
         dot(81,315,7,0xf7f8f6); dot(121,315,7,0xe29aa3);
-        dot(values[Finish] ? 121 : 81,315,3,ink);
+        dot(101,315,7,0x111111); dot(values[Finish]==2?101:values[Finish]?121:81,315,3,black()?0xffffff:ink);
         for(unsigned j=0;j<2;++j) { knob(Hold+j); knob(Pitch+j); }
         label(352,262,"TOTAL FB"); label(448,262,"VIBRATO");
         toggle(Total,values[Total]?-1:1); toggle(Vibrato,values[Vibrato]?-1:1);
@@ -311,26 +453,26 @@ class Panel final : public UI {
         for(unsigned i=0;i<8;++i) { knob(Tune+i); contact(i); }
     }
     void onNanoDisplay() override {
-        save(); scale(getWidth()/800.f,getHeight()/780.f);
+        save(); scale(getWidth()/800.f,getHeight()/828.f);
         fontFace("Panel");
-        bool rose=values[Finish]>0;
+        bool rose=values[Finish]==1;
         beginPath(); rect(0,0,800,780);
-        fillPaint(linearGradient(0,0,760,780,rgb(rose?0xf0b1b8:0xffffff),rgb(rose?0xd5939b:0xe6e9e9)));
+        fillPaint(linearGradient(0,0,760,780,rgb(black()?0x222327:rose?0xf0b1b8:0xffffff),rgb(black()?0x222327:rose?0xd5939b:0xe6e9e9)));
         fill();
         beginPath(); roundedRect(2,2,796,776,5);
         strokePaint(boxGradient(0,0,800,780,6,9,rgb(0xffffff,0.6f),rgb(ink,0.45f)));
         strokeWidth(4); stroke();
-        upperPanel(); middlePanel(); lowerPanel();
+        upperPanel(); middlePanel(); lowerPanel(); menus();
         restore();
     }
 public:
-    Panel() : UI(800,780) {
+    Panel() : UI(800,828) {
         static const unsigned char font[]={
 #include "build/font.inc"
         };
         createFontFromMemory("Panel",font,sizeof font,false);
         makeSteel();
-        setGeometryConstraints(520,507,true);
+        setGeometryConstraints(600,621,true);
         controls[Finish]={101,315,30,""};
         controls[Switch]={400,363,15,""};
         controls[Total]={352,289,15,""};
