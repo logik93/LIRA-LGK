@@ -55,7 +55,7 @@ inline constexpr Spec spec[] = {
     {"Drive","Drive",0,100,30,"%"}, {"Dist Mix","DistMix",0,100,20,"%"},
     {"Volume","Volume",0,100,70,"%"},
     {"Panel","Panel",0,5,2,"",{"WHITE","ROSE","BLACK","MINT","INDIGO","AMBER"}},
-    {"MIDI mode","Keys",0,2,0,"",{"PADS","KEYS","UNISON"}},
+    {"MIDI mode","Keys",0,3,0,"",{"PADS","KEYS","UNISON","LIRA-8"}},
     {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
     {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}}
 };
@@ -64,8 +64,17 @@ inline constexpr Spec spec[] = {
 #undef ROUTE
 static_assert(sizeof(spec)/sizeof(Spec)==Count);
 using Values = std::array<float,Count>;
-enum MidiMode { PadsMode, KeysMode, UnisonMode };
+enum MidiMode { PadsMode, KeysMode, UnisonMode, OriginalMode };
+inline int originalValue(unsigned id,float value) {
+    const auto& s=spec[id];
+    return s.stepped()?int(value):int(std::round(127*(value-s.low)/(s.high-s.low)));
+}
+inline float originalControl(unsigned id,double raw) {
+    const auto& s=spec[id];
+    return s.stepped()?raw:s.low+raw*(s.high-s.low)/127;
+}
 inline bool enabled(unsigned id, float mode) {
+    if(mode==OriginalMode) return id!=Glide && id!=Units;
     if(mode!=PadsMode && ((id>=Pad && id<Fast) || (id>=Hold && id<Switch))) return false;
     return mode!=KeysMode || !(id<Pad || id==Pitch || id==Pitch+1 || id==Quantize || id==Units);
 }

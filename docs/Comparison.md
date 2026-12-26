@@ -1,4 +1,22 @@
-# LIRA-8 and LYRA-LGK 1.4.0
+# LIRA-8 mode in LYRA-LGK 1.5.0
+
+The LIRA-8 mode runs the [original patch and abstractions](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8) unchanged. The other modes run the C++ engine documented below.
+
+## Output comparison
+
+On Linux x64, the [test host](../tests/reference.cpp) loaded the on-disk patch into its own static libpd runtime and the packaged CLAP into the same process with a second copy of libpd. Both received the same 47 parameter values and MIDI triggers. The patch used FM, vibrato, delay and distortion. Each run started fresh and lasted approximately four seconds. The test compared every output value directly, without gain correction, resampling or time alignment.
+
+| Sample rate | Host block | Samples across both channels | Maximum absolute error |
+| ---: | ---: | ---: | ---: |
+| 44,100 Hz | 64 | 352,768 | 0 |
+| 48,000 Hz | 128 | 384,000 | 0 |
+| 48,000 Hz | 257 | 383,958 | 0 |
+| 96,000 Hz | 511 | 767,522 | 0 |
+| 192,000 Hz | 512 | 1,536,000 | 0 |
+
+These results cover the specified inputs and libpd version. A different host, runtime, random state, event timing or floating-point implementation can change the output. The tests do not compare a historical Camomile binary or the physical SOMA synthesizer.
+
+## LGK engine measurements from 1.4.0
 
 ## Oscillator comparison
 

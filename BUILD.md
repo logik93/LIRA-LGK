@@ -1,6 +1,6 @@
-# Building LYRA-LGK 1.4.0
+# Building LYRA-LGK 1.5.0
 
-Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF and Pugl revisions.
+Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Python 3, Bash, Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF, Pugl, libpd and Pure Data revisions.
 
 ## Linux
 
@@ -27,6 +27,15 @@ The Linux CLAP smoke test loads the shared object, checks sample-offset MIDI and
 g++ -std=c++17 -Ivendor/DPF/distrho/src tests/clap.cpp -ldl -o build/clap-test
 build/clap-test bin/LYRA-LGK.clap
 python3 tests/host.py
+```
+
+The build embeds the original Pd patch and compiles libpd with multiple instances. Run the Linux CLAP comparison from the repository root after the native build.
+
+```sh
+g++ -std=c++17 -I. -Ivendor/DPF/distrho/src -Ivendor/libpd/libpd_wrapper -Ivendor/libpd/pure-data/src tests/reference.cpp build/pd-native/libs/libpd.a -ldl -pthread -o build/ref
+for pair in "44100 64" "48000 128" "48000 257" "96000 511" "192000 512"; do
+    build/ref bin/LYRA-LGK.clap $pair || exit 1
+done
 ```
 
 ## Windows

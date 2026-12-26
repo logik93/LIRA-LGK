@@ -39,7 +39,7 @@ class Panel final : public UI {
     unsigned active=Count, hover=Count;
     double lastY=0;
 
-    static bool logScale(unsigned id) { return id==RateA || id==RateB || id==Glide; }
+    bool logScale(unsigned id) const { return values[Keys]!=OriginalMode && (id==RateA || id==RateB || id==Glide); }
     double position(unsigned id) const {
         const auto& s=spec[id];
         return logScale(id) ? std::log(values[id]/s.low)/std::log(s.high/s.low)
@@ -100,6 +100,15 @@ class Panel final : public UI {
     static constexpr int accent=0xffbf77, paper=0xf5f6fa, muted=0xb6bbc7;
     const Theme& theme() const { return themes[int(values[Finish])]; }
     bool black() const { return theme().dark; }
+    // Defaults from original/LIRA-8.txt, expressed in Camomile units.
+    static float originalDefault(unsigned id) {
+        if(id<Pad) return originalControl(id,id%2 ? 64 : 32);
+        if(id==Pitch || id==Pitch+1 || id==RateA || id==RateB ||
+           id==Time1 || id==Time2 || id==Feedback || id==Drive || id==DistMix)
+            return originalControl(id,64);
+        if(id==Volume) return originalControl(id,127);
+        return spec[id].initial;
+    }
     bool available(unsigned id) const { return enabled(id,values[Keys]); }
     void apply(unsigned i,float v) {
         editParameter(i,true); change(i,v); editParameter(i,false);
@@ -107,6 +116,7 @@ class Panel final : public UI {
     void cycle(unsigned id) { apply(id,values[id]>=spec[id].high?0:values[id]+1); }
 
     double displayValue(unsigned id) const {
+        if(values[Keys]==OriginalMode) return originalValue(id,values[id]);
         if(id>=Pad) return values[id];
         return values[Units]?note(values,id):hz(note(values,id));
     }
@@ -136,7 +146,10 @@ class Panel final : public UI {
         invalid=true;
         repaint();
         if(!(parser>>v) || !parser.eof()) return;
-        if(field<Pad) {
+        if(values[Keys]==OriginalMode) {
+            if(v<0 || v>127) return;
+            v=originalControl(field,std::round(v));
+        } else if(field<Pad) {
             if(!values[Units]) {
                 if(v<=0) return;
                 v=69+12*std::log2(v/440);
@@ -311,6 +324,13 @@ class Panel final : public UI {
             return;
         }
         if(page==Settings) {
+            if(values[Keys]==OriginalMode && std::abs(y-307)<18 && x>=303 && x<=645) {
+                for(unsigned id=0;id<Finish;++id)
+                    if(id!=Glide) apply(id,originalDefault(id));
+                loaded={};
+                openPage(Closed);
+                return;
+            }
             if(y>=576 && y<=612) {
                 for(unsigned i=0;i<6;++i)
                     if(std::abs(x-261-70*int(i))<33)
@@ -357,7 +377,7 @@ class Panel final : public UI {
     }
     void menus() {
         box(0,780,800,48,0,0x141519);
-        const char* tabs[]={"MIDI   PADS","MIDI   KEYS","MIDI   UNISON"};
+        const char* tabs[]={"MIDI   PADS","MIDI   KEYS","MIDI   UNISON","LIRA-8"};
         label(75,804,tabs[int(values[Keys])],11,accent);
         box(150,787,342,34,7,0x2a2d34);
         const auto& title=loaded.name;
@@ -397,6 +417,11 @@ class Panel final : public UI {
             for(unsigned j=0;j<4;++j) {
                 unsigned id=options[j];
                 float y=255+52*j;
+                if(id==Units && values[Keys]==OriginalMode) {
+                    label(222,y,"PATCH",10,muted);
+                    button(474,y,342,"LOAD LIRA-8 DEFAULTS");
+                    continue;
+                }
                 save();
                 if(!available(id)) globalAlpha(0.35f);
                 label(222,y,captions[j],10,muted);
@@ -414,15 +439,15 @@ class Panel final : public UI {
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
         } else if(page==About) {
-            label(400,266,"LYRA-LGK   1.4.0",20,paper);
+            label(400,266,"LYRA-LGK   1.5.0",20,paper);
             label(400,302,"wavelogik    /    MIT License",12,accent);
             label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
             segment(152,365,648,365,1,0x454954);
             label(400,397,"SOURCES",11,accent);
-            label(400,430,"LIRA-8 by Mike Moreno DSP",12,paper);
+            label(400,430,"LIRA-8 patch by Mike Moreno DSP (BSD)",12,paper);
             label(400,458,"github.com/MikeMorenoDSP/LIRA-8",11,muted);
             label(400,495,"SOMA LYRA-8  /  User Manual 2.1",11,paper);
-            label(400,542,"DPF by Filipe Coelho   /   Orbitron",11,paper);
+            label(400,542,"Pure Data   /   libpd   /   DPF   /   Orbitron",11,paper);
             label(400,580,"Third-party notices in the licenses folder",10,muted);
         } else if(page==Search) {
             box(153,236,269,40,6,0x11141b);
@@ -485,7 +510,7 @@ class Panel final : public UI {
         if(id==Count) return false;
         const auto& s=spec[id];
         if(e.button==DGL_NAMESPACE::kMouseButtonRight || (e.mod&DGL_NAMESPACE::kModifierAlt)) {
-            apply(id,s.initial);
+            apply(id,values[Keys]==OriginalMode ? originalDefault(id) : s.initial);
         } else if(s.stepped()) cycle(id);
         else if(twice || (e.mod&DGL_NAMESPACE::kModifierControl)) startEntry(id);
         else {
@@ -517,7 +542,8 @@ class Panel final : public UI {
         if (id==Count || active!=Count || spec[id].stepped()) return false;
         editParameter(id,true);
         bool fine=e.mod & DGL_NAMESPACE::kModifierShift;
-        if (id<Pad || id==Pitch || id==Pitch+1)
+        if(values[Keys]==OriginalMode) adjust(id,e.delta.getY()/127.,false);
+        else if (id<Pad || id==Pitch || id==Pitch+1)
             change(id,values[id]+e.delta.getY()*(fine ? 0.01 : 0.1));
         else adjust(id,e.delta.getY()*0.01,fine);
         editParameter(id,false);
@@ -675,7 +701,8 @@ class Panel final : public UI {
         }
         bool readout=(hover==id && page==Closed && field==Count) || active==id;
         char s[32];
-        if (id<Pad && values[Units]) std::snprintf(s,sizeof s,"%.2f st",note(values,id));
+        if(values[Keys]==OriginalMode) std::snprintf(s,sizeof s,"%d",originalValue(id,values[id]));
+        else if (id<Pad && values[Units]) std::snprintf(s,sizeof s,"%.2f st",note(values,id));
         else if (id<Pad) std::snprintf(s,sizeof s,"%.2f Hz",hz(note(values,id)));
         else std::snprintf(s,sizeof s,"%.2f %s",values[id],spec[id].unit);
         label(x,y+r+13,readout?s:name,readout ? 10.5f : 12.0f);

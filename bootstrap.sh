@@ -11,3 +11,10 @@ test "$(git -C vendor/DPF rev-parse HEAD)" = "$rev" || {
     exit 1
 }
 git -C vendor/DPF submodule update --init --recursive
+pdrev=ba0dc63262901d658af8bbda5e619a60fa975e78
+if [ ! -d vendor/libpd ]; then
+    git clone --no-checkout https://github.com/libpd/libpd.git vendor/libpd
+    git -C vendor/libpd checkout --detach "$pdrev"
+fi
+test "$(git -C vendor/libpd rev-parse HEAD)" = "$pdrev"
+git -C vendor/libpd submodule update --init pure-data
