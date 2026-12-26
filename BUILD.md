@@ -1,4 +1,4 @@
-# Building LYRA-LGK 1.3.0
+# Building LYRA-LGK 1.3.1
 
 Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF and Pugl revisions.
 

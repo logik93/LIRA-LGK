@@ -19,6 +19,22 @@ class Panel final : public UI {
         const char* label;
     };
     Control controls[Count]{};
+    Appearance appearance;
+    unsigned pendingWidth=0;
+    std::chrono::steady_clock::time_point resized;
+    void storeWidth(unsigned width) {
+        if(width<600 || width>4096 || width==appearance.width) return;
+        appearance.width=width;
+        appearance.theme=Appearance::read().theme;
+        appearance.save();
+    }
+    void uiIdle() override {
+        const auto now=std::chrono::steady_clock::now();
+        if(getWidth()!=pendingWidth) {
+            pendingWidth=getWidth();
+            resized=now;
+        } else if(now-resized>std::chrono::milliseconds(300)) storeWidth(pendingWidth);
+    }
     Values values = defaults();
     unsigned active=Count, hover=Count;
     double lastY=0;
@@ -52,6 +68,8 @@ class Panel final : public UI {
     }
     void parameterChanged(uint32_t id, float value) override {
         if (id>=Count) return;
+        // The global panel preference takes precedence over project recall.
+        if (id==Finish) return;
         values[id]=spec[id].limit(value);
         if(field!=Count && !available(field)) closeEntry();
         repaint();
@@ -296,7 +314,12 @@ class Panel final : public UI {
                     if(std::abs(x-300-(i+0.5)*348/count)<174/count-3) apply(id,float(i));
             }
             for(unsigned i=0;i<6;++i)
-                if(std::abs(x-193-83*int(i))<36 && y>=490 && y<=570) apply(Finish,float(i));
+                if(std::abs(x-193-83*int(i))<36 && y>=490 && y<=570) {
+                    values[Finish]=float(i);
+                    auto prefs=Appearance::read();
+                    prefs.theme=int(i);
+                    prefs.save();
+                }
         } else if(page==Search) {
             if(y>236 && y<276) {
                 message.clear();
@@ -725,7 +748,10 @@ class Panel final : public UI {
         restore();
     }
 public:
-    Panel() : UI(800,828) {
+    Panel() : Panel(Appearance::read()) {}
+    ~Panel() override { storeWidth(getWidth()); }
+    explicit Panel(Appearance a) : UI(a.width,a.height()), appearance(a) {
+        values[Finish]=float(a.theme);
         static const unsigned char font[]={
 #include "build/font.inc"
         };

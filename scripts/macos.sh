@@ -24,10 +24,10 @@ for ext in vst3 clap; do
     lipo -verify_arch x86_64 arm64 "$out/$exe"
     plist="$out/$bundle/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string "com.wavelogik.lyra-lgk.$ext" "$plist"
-    plutil -replace CFBundleVersion -string 1.3.0 "$plist"
+    plutil -replace CFBundleVersion -string 1.3.1 "$plist"
     codesign --force --sign - "$out/$bundle"
     codesign --verify --strict "$out/$bundle"
     file "$out/$exe"
 done
 cp -R LICENSE README.md BUILD.md docs licenses "$out/"
-(cd "$out" && zip -qr ../LYRA-LGK-v1.3.0-macOS-universal.zip LYRA-LGK.* LICENSE README.md BUILD.md docs licenses)
+(cd "$out" && zip -qr ../LYRA-LGK-v1.3.1-macOS-universal.zip LYRA-LGK.* LICENSE README.md BUILD.md docs licenses)

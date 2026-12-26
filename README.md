@@ -4,7 +4,7 @@
 
 Tune each oscillator independently, couple pairs through FM and shape the result with a dual modulated delay and soft saturation. Pitch changes are smoothed at audio rate. The oscillators keep running through gate changes, edits and automation.
 
-[Download 1.3.0](https://github.com/logik93/LIRA-LGK/releases/tag/v1.3.0) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
+[Download 1.3.1](https://github.com/logik93/LIRA-LGK/releases/tag/v1.3.1) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
 
 <p align="center">
   <img src="docs/black.png" width="72%" alt="LYRA-LGK with the preset selector in the bottom bar">
@@ -50,6 +50,8 @@ Click **MIDI** at the bottom left to cycle modes, or choose one in **Settings**.
 
 Select **White**, **Rose**, **Black**, **Mint**, **Indigo** or **Amber** in **Settings → Panel Theme**.
 
+VST3 and CLAP share the last panel color and window size across sessions. Resize the editor by dragging its edge in a supported host. The plug-in keeps the panel proportions and stores the width and color in `.lyra-lgk/appearance.txt` under your home folder. A DAW can override the requested window size.
+
 <p align="center">
   <img src="docs/volume.png" width="48%" alt="Entering 42.5 below the volume knob">
   <img src="docs/settings.png" width="48%" alt="MIDI, tuning, mouse and panel settings">
@@ -67,7 +69,7 @@ VST3 and CLAP share the same preset directory, `~/.lyra-lgk/presets` on Linux an
 
 ### Factory sounds
 
-All eight sounds load with HOLD and latches off. Trigger a pad or send a MIDI note to hear them.
+All 28 sounds load with HOLD and latches off. Trigger a pad or send a MIDI note to hear them.
 
 | Preset | Sound |
 | --- | --- |
@@ -79,6 +81,26 @@ All eight sounds load with HOLD and latches off. Trigger a pad or send a MIDI no
 | Fault Line | Rough low tones with output feedback and distortion. |
 | Solar Pulse | Rhythmic modulation from two LFOs at 2 and 3 Hz. |
 | Night Ferry | Slow glides and long, drifting stereo echoes. |
+| Sub Current | Detuned sub bass |
+| Reed Organ | Open organ chord |
+| Ash Cloud | Slow saturated drone |
+| Thin Ice | High glass harmonics |
+| Slow Orbit | Long glides and stereo echoes |
+| Wire Choir | Bright doubled voices |
+| Dry Circuit | Dry distorted FM |
+| Rain Tank | Metallic repeats |
+| Brass Arc | Slow brass swell |
+| Twin Suns | Detuned octave stack |
+| Low Tide | Low pulsing fifths |
+| Glass Steps | Short rhythmic echoes |
+| Iron Gate | Dense bass FM |
+| Open Fifths | Soft stacked fifths |
+| Dust Radio | Grainy modulated delay |
+| Soft Focus | Gentle extended chord |
+| Neon Relay | Fast LFO pulses |
+| Deep Chime | Deep metallic resonance |
+| Moon Drift | Long drifting chord |
+| White Heat | Bright saturated octaves |
 
 <p align="center">
   <img src="docs/library.png" width="60%" alt="Preset library showing the Factory bank">

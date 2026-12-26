@@ -51,3 +51,28 @@ inline bool loadPreset(const std::string& name,Values& v) {
     return true;
 }
 }
+
+namespace lgk {
+struct Appearance {
+    unsigned width=800;
+    int theme=2;
+    unsigned height() const { return (width*207+100)/200; }
+
+    static Appearance read() noexcept {
+        try {
+            std::ifstream file(library().parent_path()/"appearance.txt");
+            Appearance a;
+            if(file>>a.width>>a.theme && a.width>=600 && a.width<=4096 &&
+               a.theme>=0 && a.theme<=spec[Finish].high) return a;
+        } catch(...) {}
+        return {};
+    }
+    void save() const noexcept {
+        try {
+            auto dir=library().parent_path();
+            fs::create_directories(dir);
+            std::ofstream(dir/"appearance.txt")<<width<<' '<<theme<<'\n';
+        } catch(...) {} // Keep the editor usable on read-only home directories.
+    }
+};
+}
