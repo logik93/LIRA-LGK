@@ -4,7 +4,7 @@
 
 Tune each oscillator independently, couple pairs through FM and shape the result with a dual modulated delay and soft saturation. Pitch changes are smoothed at audio rate. The oscillators keep running through gate changes, edits and automation.
 
-[Download 1.3.1](https://github.com/logik93/LIRA-LGK/releases/tag/v1.3.1) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
+[Download 1.4.0](https://github.com/logik93/LIRA-LGK/releases/tag/v1.4.0) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
 
 <p align="center">
   <img src="docs/black.png" width="72%" alt="LYRA-LGK with the preset selector in the bottom bar">
@@ -49,6 +49,8 @@ Click **MIDI** at the bottom left to cycle modes, or choose one in **Settings**.
 **Settings** offers Fine, Smooth and Fast mouse response. Choose **Hz** or **Semitones** for TUNE display and entry. Semitones use MIDI numbering, where 69 equals 440 Hz. The readout includes bank PITCH before Unison transposition or modulation. FREE allows fractional notes. SNAP rounds to the nearest semitone.
 
 Select **White**, **Rose**, **Black**, **Mint**, **Indigo** or **Amber** in **Settings → Panel Theme**.
+
+**Settings → Scale** selects 75% through 200% in 25% steps. **About** lists the author, license and sources. [Read the DSP comparison](docs/Comparison.md).
 
 VST3 and CLAP share the last panel color and window size across sessions. Resize the editor by dragging its edge in a supported host. The plug-in keeps the panel proportions and stores the width and color in `.lyra-lgk/appearance.txt` under your home folder. A DAW can override the requested window size.
 
@@ -119,8 +121,8 @@ All 28 sounds load with HOLD and latches off. Trigger a pad or send a MIDI note 
 | MOD | Set FM depth for a pair. The switch above selects the numbered pair, off or LFO/feedback. |
 | Center arrows | Switch between paired and ring modulation routing. |
 | TOTAL FB | Replace the LFO source for voice modulation with output feedback. |
-| VIBRATO | Apply slow pitch movement to all voices. |
-| HYPER LFO | Combine two oscillators with AND or OR. SYNC lets A modulate the rate of B. |
+| VIBRATO | Modulate pitch and pulse width per pair. |
+| HYPER LFO | Multiply or average two pulses. SYNC modulates B from A. |
 | MOD DELAY | Independent times and modulation depths for left and right. Select self-modulation, off or LFO, and triangle or square modulation. FB controls feedback. MIX sets the wet level. |
 | DISTORTION | DRIVE sets saturation. MIX blends the processed signal. VOLUME sets the output level. |
 
@@ -149,6 +151,6 @@ The control numbers below refer to the SOMA LYRA-8 English manual, version 2.1. 
 | Up | 78 | 12 | 34 | 56 |
 
 - **10 — TOTAL FB.** The post-distortion signal replaces the LFO for pairs whose source switch is down. The main output volume is outside this feedback path.
-- **11 — VIBRATO.** The hardware uses eight independent vibrato rates. This build uses one shared rate.
+- **11 — VIBRATO.** The hardware uses eight independent vibrato rates. This build uses four rates, one per pair, following the LIRA-8 plug-in.
 
 MIDI KEYS, MIDI UNISON, numeric entry, GLIDE, SNAP, preset search and the panel settings are software features.

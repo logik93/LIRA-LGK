@@ -74,7 +74,7 @@ class Panel final : public UI {
         if(field!=Count && !available(field)) closeEntry();
         repaint();
     }
-    enum Page { Closed, Settings, Search, Save, Confirm };
+    enum Page { Closed, Settings, About, Search, Save, Confirm };
     Page page=Closed;
     static constexpr unsigned rows=5;
     unsigned selected=0, field=Count, lastClick=Count;
@@ -255,7 +255,7 @@ class Panel final : public UI {
             else openPage(Closed);
             return true;
         }
-        if(page==Confirm || page==Settings) return true;
+        if(page==Confirm || page==About || page==Settings) return true;
         if(key==13 || key==DGL_NAMESPACE::kKeyPadEnter) {
             if(field!=Count) commitEntry(); else submit();
             return true;
@@ -305,7 +305,18 @@ class Panel final : public UI {
         if(x<125 || x>675 || y<158 || y>622 || (x>610 && y<222)) {
             openPage(Closed); return;
         }
+        if((page==Settings || page==About) && y<222) {
+            if(x>=155 && x<365) openPage(Settings);
+            if(x>=365 && x<585) openPage(About);
+            return;
+        }
         if(page==Settings) {
+            if(y>=576 && y<=612) {
+                for(unsigned i=0;i<6;++i)
+                    if(std::abs(x-261-70*int(i))<33)
+                        setSize(600+200*i,621+207*i);
+                return;
+            }
             for(unsigned j=0;j<4;++j) {
                 unsigned id=options[j];
                 if(std::abs(y-255-52*j)>18 || !available(id)) continue;
@@ -370,10 +381,18 @@ class Panel final : public UI {
             return;
         }
         box(125,158,550,464,14,0x20232b);
-        label(400,194,page==Settings?"SETTINGS":page==Search?"PRESET LIBRARY":"SAVE PRESET",16,paper,1.3f);
+        if(page==Settings || page==About) {
+            button(260,194,204,"SETTINGS",page==Settings);
+            button(475,194,204,"ABOUT",page==About);
+        } else label(400,194,page==Search?"PRESET LIBRARY":"SAVE PRESET",16,paper,1.3f);
         label(634,194,"X",14,muted);
         segment(152,222,648,222,1,0x454954);
         if(page==Settings) {
+            label(191,594,"SCALE",10,muted);
+            for(unsigned i=0;i<6;++i) {
+                std::string percent=std::to_string(75+25*i)+"%";
+                button(261+70*i,594,64,percent.c_str(),getWidth()==600+200*i);
+            }
             const char* captions[]={"MIDI","TUNE DISPLAY","QUANTIZE","MOUSE"};
             for(unsigned j=0;j<4;++j) {
                 unsigned id=options[j];
@@ -394,6 +413,17 @@ class Panel final : public UI {
                 box(x-32,492,64,45,7,themes[i].top);
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
+        } else if(page==About) {
+            label(400,266,"LYRA-LGK   1.4.0",20,paper);
+            label(400,302,"wavelogik    /    MIT License",12,accent);
+            label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
+            segment(152,365,648,365,1,0x454954);
+            label(400,397,"SOURCES",11,accent);
+            label(400,430,"LIRA-8 by Mike Moreno DSP",12,paper);
+            label(400,458,"github.com/MikeMorenoDSP/LIRA-8",11,muted);
+            label(400,495,"SOMA LYRA-8  /  User Manual 2.1",11,paper);
+            label(400,542,"DPF by Filipe Coelho   /   Orbitron",11,paper);
+            label(400,580,"Third-party notices in the licenses folder",10,muted);
         } else if(page==Search) {
             box(153,236,269,40,6,0x11141b);
             const char* banks[]={"ALL","FACTORY","USER"};

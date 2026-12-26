@@ -45,7 +45,7 @@ inline constexpr Spec spec[] = {
     {"Vibrato","Vibrato",0,1,0,"",{"OFF","ON"}},
     {"Quantize","Quantize",0,1,0,"",{"FREE","SNAP"}},
     {"Glide","Glide",1,250,16,"ms"},
-    {"Rate A","RateA",0.02f,25,0.42f,"Hz"}, {"Rate B","RateB",0.02f,25,0.17f,"Hz"},
+    {"Rate A","RateA",0.02f,164.814f,0.42f,"Hz"}, {"Rate B","RateB",0.02f,164.814f,0.17f,"Hz"},
     {"Logic","Logic",0,1,0,"",{"AND","OR"}}, {"Link","Link",0,1,0,"",{"OFF","ON"}},
     {"Time 1","Time1",5,1600,370,"ms"}, {"Time 2","Time2",5,1600,540,"ms"},
     {"Feedback","Feedback",0,100,45,"%"}, {"Delay Mix","DelayMix",0,100,0,"%"},

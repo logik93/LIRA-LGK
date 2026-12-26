@@ -39,7 +39,8 @@ static void continuityTest() {
     double previous=v.process(57,0.001,1,0,48000);
     for(int i=0; i<48000; ++i) {
         double x=v.process(i%2000<1000 ? 69:45,0.001,1,0,48000);
-        assert(std::abs(x-previous)<=4*440./48000+1e-9);
+        // A full pulse reversal spans 2 units before triangle gain.
+        assert(std::abs(x-previous)<=2*2.65*(1-std::exp(-tau*110./48000))+1e-9);
         previous=x;
     }
 }
@@ -191,7 +192,38 @@ static void factoryTest() {
     }
 }
 
+static void referenceTest() {
+    // Measured in Pure Data at 48 kHz, see docs/Comparison.md.
+    for(int square=0;square<=1;++square) {
+        Voice voice{0,69,1};
+        double sum=0,squares=0;
+        for(int i=0;i<48000;++i) {
+            double x=voice.process(69,1-std::exp(-1/1114.56),1,square,48000);
+            if(i>=24000) { sum+=x; squares+=x*x; }
+        }
+        double mean=sum/24000;
+        double deviation=std::sqrt(squares/24000-mean*mean);
+        assert(std::abs(deviation-(square?0.583767:0.580766))<0.00001);
+    }
+    Hyper h;
+    h.b=0.5;
+    h.tick(0,0,0,0);
+    assert(h.voices==-1 && h.square==0 && h.tri==0);
+    h.tick(0,0.1,1,1);
+    assert(h.voices==0 && std::abs(h.b-0.65)<1e-10);
+    Engine e;
+    e.params[Tune]=57;
+    e.params[Glide]=23.22f;
+    e.prepare(48000);
+    e.params[Tune]=69;
+    e.beginBlock();
+    float l,r;
+    for(int i=0;i<1115;++i) e.process(l,r);
+    assert(std::abs(hz(e.pitch(0))-341)<0.01);
+}
+
 int main() {
+    referenceTest();
     factoryTest();
     unisonTest();
     keyboardTest();

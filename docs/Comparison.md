@@ -1,0 +1,30 @@
+# LIRA-8 and LYRA-LGK 1.4.0
+
+## Oscillator comparison
+
+Reference source: [Mike Moreno DSP, LIRA-8 plug-in](https://github.com/MikeMorenoDSP/LIRA-8/tree/master/LIRA-8_Plugin/LIRA-8). The test ran the original `abs/os.triangle~.pd` in Pure Data 0.55.2 at 48 kHz with 440 Hz input and 0.53125 pulse width. Both C++ builds used a constant MIDI 69, gate level 1, unity frequency multiplier and the two SHARP endpoints. Each run lasted one second. Measurements below are standard deviations of the final 24,000 samples before mixing, with no phase alignment or level matching.
+
+| Signal | LIRA-8 | LGK 1.3.1 | LGK 1.4.0 |
+| --- | ---: | ---: | ---: |
+| Pulse | 0.583767 | 0.773298 | 0.583767 |
+| Triangle | 0.580766 | 0.577158 | 0.580765 |
+
+Mean absolute sample error relative to the reference was 0.000031 for pulse and 0.000050 for triangle in 1.4.0. These measurements cover one sustained pitch. They do not establish full plug-in equivalence.
+
+## Tuning
+
+The original `prm.tune.pd` sends a 23.22 ms frequency ramp to Pure Data's `line~`. We tested this object with a 220 to 440 Hz step and the same duration, using 64-sample blocks. The LGK engine received MIDI 57 to 69 with GLIDE set to 23.22 ms for this test. Production defaults remain at 16 ms. The LGK time constant applies to the semitone distance.
+
+| Elapsed samples at 48 kHz | Pure Data line~ | LGK 1.4.0 |
+| --- | ---: | ---: |
+| 480 | 317.06 Hz | 280.39 Hz |
+| 1115 | 440.00 Hz | 341.00 Hz |
+| 3344 | 440.00 Hz | 425.08 Hz |
+
+## Signal path
+
+The pulse uses PolyBLEP edge correction. A one-pole filter at the greater of 100 Hz and one quarter of oscillator frequency produces the triangle path. SHARP blends the two using a squared control. Hyper LFO uses bipolar multiplication or averaging for voice modulation and independent averaged pulse and triangle outputs for delay. LINK changes B's rate by up to 50% in either direction.
+
+The pair feedback path has a 3 Hz high-pass. Delay processing uses 1 Hz high-pass, 4 kHz low-pass, level-dependent gain and 689 Hz modulation filtering. Saturation uses a 20 Hz high-pass on the driven branch and 10 Hz after blending.
+
+The four vibrato rates are repeatable selections from the reference range of 0.5–3.5 Hz. The original randomizes them. LGK retains stereo routing, independent delay taps, its own envelope and dynamics models, per-sample FM feedback, MIDI modes and smooth tuning. The full effects chain has not been null-tested.
