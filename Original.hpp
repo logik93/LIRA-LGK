@@ -16,7 +16,7 @@ namespace pd {
 namespace fs=std::filesystem;
 inline std::mutex lifecycle;
 
-// The unmodified Camomile patch resolves its abstractions by filename.
+// The embedded Camomile patch resolves its abstractions by filename.
 // Materialize them only while loading, outside audio processing.
 struct Files {
     fs::path dir;

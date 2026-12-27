@@ -19,7 +19,7 @@ Both modes were compared against the independent patch at the five rates and blo
 
 ## Original engine introduced in 1.5.0
 
-The LIRA-8 mode runs the [original patch and abstractions](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8) unchanged. The other modes run the C++ engine documented below.
+The LIRA-8 mode runs the [original patch and abstractions](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8). The embedded copy adds a receiver to clear the delay lines and filters on preset loads. The other modes run the C++ engine documented below.
 
 ## Output comparison
 

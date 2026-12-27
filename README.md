@@ -94,7 +94,7 @@ VST3 and CLAP share the same preset directory, `~/.lyra-lgk/presets` on Linux an
 
 ### Factory sounds
 
-All 28 sounds load with HOLD and latches off. Trigger a pad or send a MIDI note to hear them.
+All 64 sounds load with HOLD and latches off. Trigger a pad or send a MIDI note to hear them.
 
 | Preset | Sound |
 | --- | --- |
@@ -126,6 +126,42 @@ All 28 sounds load with HOLD and latches off. Trigger a pad or send a MIDI note 
 | Deep Chime | Deep metallic resonance |
 | Moon Drift | Long drifting chord |
 | White Heat | Bright saturated octaves |
+| Sub Anchor | Dry octave bass |
+| Basalt | Distorted minor bass |
+| Dune Bass | Sliding fifths |
+| Sinkhole | Low beating cluster |
+| Rubber Wire | Fast octave pulse |
+| Coal Seam | Dark low feedback |
+| Cloud Atlas | Slow major ninth pad |
+| Linen | Soft close harmony |
+| Sun Room | Wide major sixth |
+| After Snow | Suspended fourths |
+| Violet Hour | Detuned minor seventh |
+| Paper Wings | High airy fifths |
+| Jade Bowls | Inharmonic bell pairs |
+| Silver Rain | High cascading FM |
+| Clock Tower | Deep detuned bells |
+| Tin Garden | Short bright strikes |
+| Kiln Glass | Long resonant FM |
+| Wind Chimes | Pentatonic echoes |
+| Metro Grid | Locked pulse pairs |
+| Triplet Train | Three against two |
+| Signal Flags | Five against four |
+| Relay Race | Fast stuttering LFO |
+| Slow Beacon | Half-speed pulse |
+| Pinwheel | Seven against three |
+| Salt Flat | Wide beating octaves |
+| Black Ice | Cold tritone drone |
+| Fog Horn | Low drifting seconds |
+| Tape Orchard | Wavering major thirds |
+| North Window | Open suspended ninth |
+| Orbital Dust | Slow microtonal drift |
+| Rust Engine | Grinding low FM |
+| Arc Furnace | Clipped octave stack |
+| Broken Antenna | Rapid feedback chatter |
+| Oil Drum | Metallic short repeats |
+| Plasma Wire | High abrasive fifths |
+| Slow Collapse | Saturated feedback drone |
 
 <p align="center">
   <img src="docs/library.png" width="60%" alt="Preset library showing the Factory bank">
