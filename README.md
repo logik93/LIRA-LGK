@@ -4,7 +4,7 @@
 
 Tune each oscillator independently, couple pairs through FM and shape the result with a dual modulated delay and soft saturation. Pitch changes are smoothed at audio rate. The oscillators keep running through gate changes, edits and automation.
 
-[Download 2.0.0](https://github.com/logik93/LIRA-LGK/releases/tag/v2.0.0) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
+[Download 2.0.1](https://github.com/logik93/LIRA-LGK/releases/tag/v2.0.1) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
 
 <p align="center">
   <img src="docs/black.png" width="72%" alt="LYRA-LGK with the preset selector in the bottom bar">
@@ -81,6 +81,8 @@ VST3 and CLAP share the last panel color and window size across sessions. Resize
 </p>
 
 ## Preset library
+
+Loading a factory or user preset clears both delay lines, including when using the arrows. Editing individual controls preserves the echoes.
 
 The bottom bar shows the current preset name. Click the left or right arrow to load the previous or next sound in the selected bank. The arrows wrap at both ends.
 

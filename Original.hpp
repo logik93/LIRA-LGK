@@ -122,6 +122,12 @@ public:
             leave();
         } catch(...) { close(); std::fputs("LYRA-LGK: LIRA-8 engine unavailable\n",stderr); }
     }
+    void clearDelay() {
+        if(!patch) return;
+        libpd_set_instance(instance);
+        libpd_bang("lgk-clear-delay");
+        pos=0; // Discard any remaining frames of the previous Pd block.
+    }
     bool takeBlink() { bool b=blink; blink=false; return b; }
     void leave() { blink=false; std::fill_n(held,8,0); pos=0; }
     void midi(unsigned status,unsigned key,unsigned velocity) {

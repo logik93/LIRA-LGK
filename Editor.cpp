@@ -223,12 +223,14 @@ class Panel final : public UI {
         moveSelection(int(previous));
         repaint();
     }
+    void advancePreset() { apply(PresetSerial, float((unsigned(values[PresetSerial])+1)%65536)); }
     bool loadSound(const Entry& entry) {
         Values sound{};
         if(entry.builtin()) sound=factory[entry.patch].sound();
         else if(!loadPreset(entry.name,sound)) return false;
         for(unsigned i=0;i<Finish;++i) apply(i,sound[i]);
         if(!entry.builtin()) apply(SmoothTuning,sound[SmoothTuning]);
+        advancePreset();
         loaded=entry;
         return true;
     }
@@ -333,6 +335,7 @@ class Panel final : public UI {
                 apply(SmoothTuning,1);
                 for(unsigned id=0;id<Finish;++id)
                     if(id!=Glide) apply(id,originalDefault(id));
+                advancePreset();
                 loaded={};
                 openPage(Closed);
                 return;
@@ -447,7 +450,7 @@ class Panel final : public UI {
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
         } else if(page==About) {
-            label(400,266,"LYRA-LGK   2.0.0",20,paper);
+            label(400,266,"LYRA-LGK   2.0.1",20,paper);
             label(400,302,"wavelogik    /    MIT License",12,accent);
             label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
             segment(152,365,648,365,1,0x454954);

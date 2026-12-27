@@ -10,7 +10,7 @@ enum Id : unsigned {
     Source = Mod+4, Pitch = Source+4, Hold = Pitch+2, Switch = Hold+2,
     Total, Vibrato, Quantize, Glide, RateA, RateB, Logic, Link,
     Time1, Time2, Feedback, DelayMix, Depth1, Depth2, DelaySource, Wave,
-    Drive, DistMix, Volume, Finish, Keys, Units, Sensitivity, SmoothTuning, LfoLamp, Count
+    Drive, DistMix, Volume, Finish, Keys, Units, Sensitivity, SmoothTuning, LfoLamp, PresetSerial, Count
 };
 
 struct Spec {
@@ -59,7 +59,8 @@ inline constexpr Spec spec[] = {
     {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
     {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}},
     {"LIRA-8 tuning","SmoothTuning",0,1,1,"",{"CLASSIC","SMOOTH"}},
-    {"Hyper LFO LED","LfoLamp",0,1,0}
+    {"Hyper LFO LED","LfoLamp",0,1,0},
+    {"Preset serial","PresetSerial",0,65535,0}
 };
 #undef KNOB
 #undef BUTTON

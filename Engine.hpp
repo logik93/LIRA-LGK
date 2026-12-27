@@ -57,7 +57,11 @@ struct Tap {
     double last=0, envelope=0, detector=0;
     Pole rumble, tone, modulation, pre, post;
     void reset(double rate) {
-        memory.assign(size_t(rate*2)+4, 0);
+        memory.resize(size_t(rate*2)+4);
+        clear(rate);
+    }
+    void clear(double rate) {
+        std::fill(memory.begin(), memory.end(), 0.f);
         head = 0;
         last=envelope=0;
         detector=1-std::exp(-400/rate);
@@ -144,6 +148,7 @@ public:
         beginBlock();
         for (unsigned i=0; i<8; ++i) voices[i] = {0, target[i], 0};
     }
+    void clearDelay() { for(auto& tap:taps) tap.clear(rate); }
     void beginBlock() {
         if (mode != int(params[Keys])) {
             mode=int(params[Keys]);

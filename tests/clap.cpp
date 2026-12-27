@@ -62,6 +62,43 @@ int main(int argc, char** argv) {
     }
     assert(std::isfinite(energy) && energy>5);
     std::printf("%s %s, stereo energy %.3f, event offset OK\n",desc->name,desc->version,energy);
+    // Keep a note held. A fully wet delay must go quiet until the new
+    // audio reaches the read heads, even across a partial Pd block.
+    auto set=[&](unsigned id,double value) {
+        mode.param_id=id;
+        mode.value=value;
+        in.ctx=&mode;
+        params->flush(p,&in,&out);
+        in.ctx=nullptr;
+    };
+    process.frames_count=257;
+    auto render=[&](int blocks) {
+        double power=0;
+        while(blocks--) {
+            process.steady_time+=257;
+            assert(p->process(p,&process)!=CLAP_PROCESS_ERROR);
+            in.ctx=nullptr;
+            for(int i=0;i<257;++i) power+=l[i]*l[i]+r[i]*r[i];
+        }
+        return power;
+    };
+    set(lgk::Time1,1100);
+    set(lgk::Time2,1100);
+    set(lgk::DelayMix,100);
+    set(lgk::Feedback,80);
+    for(auto engine:{lgk::PadsMode,lgk::OriginalMode}) {
+        set(lgk::Keys,engine);
+        in.ctx=&note;
+        render(300);
+        double before=render(30);
+        set(lgk::PresetSerial,1+engine);
+        render(12);
+        double after=render(30);
+        render(220);
+        double resumed=render(30);
+        std::printf("engine %d wet energy before %.8g cleared %.8g resumed %.8g\n",engine,before,after,resumed);
+        assert(before>0.01 && after<before*0.001 && resumed>0.01);
+    }
     p->stop_processing(p);
     p->deactivate(p);
     p->destroy(p);

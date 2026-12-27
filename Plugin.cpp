@@ -6,6 +6,7 @@ START_NAMESPACE_DISTRHO
 class Lira final : public Plugin {
     lgk::Engine synth;
     lgk::pd::Original original;
+    float lastPreset=0;
     bool usingOriginal=false;
     int previousPulse=0;
     unsigned lampFrames=0;
@@ -14,7 +15,7 @@ public:
     const char* getLabel() const override { return "LyraLGK"; }
     const char* getMaker() const override { return "wavelogik"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(2,0,0); }
+    uint32_t getVersion() const override { return d_version(2,0,1); }
 
     void initAudioPort(bool input, uint32_t index, AudioPort& port) override {
         port.groupId = kPortGroupStereo;
@@ -27,7 +28,7 @@ public:
         p.unit = s.unit;
         p.hints = kParameterIsAutomatable;
         if(index==lgk::LfoLamp) p.hints=kParameterIsOutput;
-        if(index==lgk::Finish) p.hints=kParameterIsHidden;
+        if(index==lgk::Finish || index==lgk::PresetSerial) p.hints=kParameterIsHidden;
         p.ranges = ParameterRanges(s.initial,s.low,s.high);
         if (s.stepped()) {
             p.hints |= kParameterIsInteger;
@@ -46,6 +47,11 @@ public:
 
     void run(const float**, float** outputs, uint32_t frames,
              const MidiEvent* events, uint32_t count) override {
+        if(lastPreset!=synth.params[lgk::PresetSerial]) {
+            lastPreset=synth.params[lgk::PresetSerial];
+            synth.clearDelay();
+            original.clearDelay();
+        }
         bool selected=synth.params[lgk::Keys]==lgk::OriginalMode;
         if(usingOriginal && !selected) original.leave();
         if(selected!=usingOriginal) { previousPulse=0; lampFrames=0; }
