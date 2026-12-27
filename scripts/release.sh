@@ -32,7 +32,7 @@ git add -f -- *.zip SHA256SUMS.txt
 tree=$(git write-tree --prefix="$(git rev-parse --show-prefix)")
 packages=$(git commit-tree "$tree" -m "LYRA-LGK $version VST3 and CLAP")
 unset GIT_INDEX_FILE
-git push --atomic origin HEAD:refs/heads/master "refs/tags/v$version" "$packages:refs/heads/downloads-v$version"
+git push --atomic origin HEAD:refs/heads/master "refs/tags/v$version" "$packages:refs/tags/downloads-v$version"
 base="https://raw.githubusercontent.com/$repo/$packages"
 echo '## VST3 + CLAP downloads' > release.md
 echo >> release.md
