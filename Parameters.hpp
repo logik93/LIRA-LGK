@@ -55,10 +55,10 @@ inline constexpr Spec spec[] = {
     {"Drive","Drive",0,100,30,"%"}, {"Dist Mix","DistMix",0,100,20,"%"},
     {"Volume","Volume",0,100,70,"%"},
     {"Panel","Panel",0,5,2,"",{"WHITE","ROSE","BLACK","MINT","INDIGO","AMBER"}},
-    {"MIDI mode","Keys",0,3,0,"",{"PADS","KEYS","UNISON","LIRA-8"}},
+    {"MIDI mode","Keys",0,3,3,"",{"PADS","KEYS","UNISON","LIRA-8"}},
     {"Tune units","Units",0,1,0,"",{"HZ","SEMITONES"}},
     {"Mouse sensitivity","Sensitivity",0,2,1,"",{"FINE","SMOOTH","FAST"}},
-    {"LIRA-8 tuning","SmoothTuning",0,1,0,"",{"CLASSIC","SMOOTH"}},
+    {"LIRA-8 tuning","SmoothTuning",0,1,1,"",{"CLASSIC","SMOOTH"}},
     {"Hyper LFO LED","LfoLamp",0,1,0}
 };
 #undef KNOB

@@ -5,6 +5,8 @@
 #include <cstring>
 #include <dlfcn.h>
 #include "clap/entry.h"
+#include "clap/ext/params.h"
+#include "../Parameters.hpp"
 #include "clap/plugin-factory.h"
 
 int main(int argc, char** argv) {
@@ -31,6 +33,16 @@ int main(int argc, char** argv) {
     clap_input_events_t in{&note, [](const clap_input_events_t* e)->uint32_t {return e->ctx ? 1:0;},
         [](const clap_input_events_t* e,uint32_t) {return static_cast<const clap_event_header_t*>(e->ctx);}};
     clap_output_events_t out{nullptr,[](const clap_output_events_t*,const clap_event_header_t*){return true;}};
+    // Select Pads explicitly to check sample-offset MIDI outside the Pd engine.
+    auto params=static_cast<const clap_plugin_params_t*>(p->get_extension(p,CLAP_EXT_PARAMS));
+    clap_event_param_value_t mode{};
+    mode.header={sizeof(mode),0,0,CLAP_EVENT_PARAM_VALUE,0};
+    mode.param_id=lgk::Keys;
+    mode.value=lgk::PadsMode;
+    mode.note_id=mode.port_index=mode.channel=mode.key=-1;
+    in.ctx=&mode;
+    params->flush(p,&in,&out);
+    in.ctx=&note;
     clap_process_t process{};
     process.frames_count=512;
     process.audio_outputs=&bus;

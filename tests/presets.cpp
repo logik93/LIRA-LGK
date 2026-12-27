@@ -9,6 +9,7 @@ int main() {
     std::ofstream(library().parent_path()/"appearance.txt")<<"99999 42";
     assert(Appearance::read().theme==2);
     auto sound=defaults();
+    sound[SmoothTuning]=0;
     sound[Tune]=45;
     sound[Pad]=1;
     assert(!savePreset("../invalid",sound));

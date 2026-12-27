@@ -4,7 +4,7 @@
 
 Tune each oscillator independently, couple pairs through FM and shape the result with a dual modulated delay and soft saturation. Pitch changes are smoothed at audio rate. The oscillators keep running through gate changes, edits and automation.
 
-[Download 1.6.0](https://github.com/logik93/LIRA-LGK/releases/tag/v1.6.0) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
+[Download 2.0.0](https://github.com/logik93/LIRA-LGK/releases/tag/v2.0.0) · [English manual (PDF)](docs/LYRA-LGK-Manual.pdf) · [Build from source](BUILD.md)
 
 <p align="center">
   <img src="docs/black.png" width="72%" alt="LYRA-LGK with the preset selector in the bottom bar">
@@ -28,18 +28,22 @@ The editor requires OpenGL. Linux builds target glibc 2.38 or newer with X11 or 
 
 ## Original LIRA-8 engine
 
-Select **Settings → MIDI → LIRA-8** to run [Mike Moreno DSP’s original plug-in patch](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8) through embedded libpd. Both VST3 and CLAP include the patch and runtime. The host must allow temporary files during initialization.
+New instances start in **LIRA-8** with **Smooth** tuning and **Free** pitch selected. This mode runs [Mike Moreno DSP’s original plug-in patch](https://github.com/MikeMorenoDSP/LIRA-8/tree/6a6b6cbc3359a20d7741c9270c7690ab6b21c92a/LIRA-8_Plugin/LIRA-8) through embedded libpd. Both VST3 and CLAP include the patch and runtime. The host must allow temporary files during initialization.
 
-- **Defaults** restores the 47 Camomile parameter defaults and clears pad latches. It sets Volume to 127. Selecting the mode alone keeps your knob positions.
+- **Defaults** restores the 47 Camomile parameter defaults, selects Smooth and clears pad latches. It sets Volume to 127. Selecting the mode alone keeps your knob positions.
 - **Play** with pads or MIDI notes 36–43. The original gates are on/off. The patch controls its own envelopes, FM, vibrato, delay, saturation and output.
-- **Classic** keeps the 1.5.0 integer steps. It is the default when you open a new instance or load a user preset saved in 1.5.0.
-- **Smooth** under **Settings → LIRA-8 Tuning** sends fractional TUNE and PITCH values into the original patch. Select **Free** for continuous pitch. **Snap** still rounds to semitones. Double-click to enter a value such as 64.125. The wheel changes the value by 0.01, or 0.001 with Shift. User presets store the tuning choice. Defaults returns to Classic.
+- **Classic** rounds TUNE and PITCH to integer steps.
+- **Smooth** under **Settings → LIRA-8 Tuning** sends fractional TUNE and PITCH values into the original patch. Select **Free** for continuous pitch. **Snap** still rounds to semitones. Double-click to enter a value such as 64.125. The wheel changes the value by 0.01, or 0.001 with Shift. User presets store the tuning choice. Defaults returns to Smooth.
 - **Edit** knobs in original units from 0 to 127. Double-click to enter a value. Right-click restores the original control default. The DAW parameter range remains in LGK units. The panel converts each continuous control linearly to the original range.
 - **Timing** follows Pure Data’s 64-sample ticks and the original 23.22 ms tuning ramp. GLIDE and the Hz/semitone selector are inactive. Select Pads, Keys or Unison for continuous LGK tuning.
 
 <p align="center"><img src="docs/settings.png" width="60%" alt="Original LIRA-8 mode and default patch controls"></p>
 
 [See the sample comparison and test conditions](docs/Comparison.md).
+
+### Tuning voice 1 to 110 Hz
+
+With Free selected, set the left PITCH knob to 64 and TUNE 1 to 70.81615. Trigger MIDI note 36. Smooth reaches approximately 110 Hz. Classic rounds TUNE 1 to 71 and produces 111.007 Hz at this bank setting. The panel values use the original 0–127 scale. The 110 Hz setting is a test example.
 
 ## Playing from the DAW
 

@@ -1,4 +1,4 @@
-# Building LYRA-LGK 1.6.0
+# Building LYRA-LGK 2.0.0
 
 Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Python 3, Bash, Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF, Pugl, libpd and Pure Data revisions.
 
@@ -34,7 +34,8 @@ The build embeds the original Pd patch and compiles libpd with multiple instance
 ```sh
 g++ -std=c++17 -I. -Ivendor/DPF/distrho/src -Ivendor/libpd/libpd_wrapper -Ivendor/libpd/pure-data/src tests/reference.cpp build/pd-native/libs/libpd.a -ldl -pthread -o build/ref
 for pair in "44100 64" "48000 128" "48000 257" "96000 511" "192000 512"; do
-    build/ref bin/LYRA-LGK.clap $pair || exit 1
+    build/ref bin/LYRA-LGK.clap $pair classic || exit 1
+    build/ref bin/LYRA-LGK.clap $pair smooth || exit 1
 done
 ```
 
@@ -65,19 +66,12 @@ Linux x64 VST3 and CLAP were exercised in test hosts. The DSP tests cover 44.1, 
 
 Release macOS binaries were built from Linux using Clang 19, LLD and a macOS 14.5 SDK, merged with llvm-lipo and ad hoc signed with apple-codesign. No Developer ID or notarization is included.
 
-## LIRA-8 compatibility checks
+## Oscillator 1 pitch test
 
-After building the reference host above, set OLD_CLAP to the extracted Linux x64 1.5.0 CLAP path. Run from the repository root.
+Run the following commands at the repository root. The VST3 test requires pedalboard and NumPy. Both tests compare the same 110 Hz target in Smooth and Classic with the left bank pitch at 64.
 
 ```sh
-set -e
-for pair in "44100 64" "48000 128" "48000 257" "96000 511" "192000 512"; do
-    build/ref "$OLD_CLAP" $pair save
-    build/ref bin/LYRA-LGK.clap $pair restore
-    build/ref bin/LYRA-LGK.clap $pair smooth
-done
 g++ -O2 -std=c++17 -I. -Ivendor/libpd/libpd_wrapper -Ivendor/libpd/pure-data/src tests/tuning.cpp build/pd-native/libs/libpd.a -ldl -pthread -o build/tuning
 build/tuning
+python3 tests/pitch110.py
 ```
-
-For VST3, pass the path to the released 1.5.0 bundle to `python3 tests/compat.py "$OLD_VST3"`. The test renders a note before saving the processor state so the host has delivered pending parameter edits.

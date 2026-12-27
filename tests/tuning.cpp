@@ -7,6 +7,7 @@ int main() {
     pd::Original patch;
     patch.prepare(48000);
     auto v=defaults();
+    assert(v[Keys]==OriginalMode && v[SmoothTuning]==1 && v[Quantize]==0);
     v[Pad]=1;
     v[Pitch]=originalControl(Pitch,64);
     v[DistMix]=0;
@@ -29,6 +30,13 @@ int main() {
         std::printf("%s %.3f => %.5f Hz\n",smooth?"Smooth":"Classic",raw,hz);
         return hz;
     };
+    const double ratio=0.01+1.99*64/127;
+    const double raw=(45-12*std::log2(ratio)+16)*127/109;
+    double smooth=measure(raw,true);
+    double classic=measure(raw,false);
+    assert(std::abs(smooth-110)<0.002);
+    assert(std::abs(classic-111.00717)<0.002);
+    std::printf("Classic offset %.3f cents\n",1200*std::log2(classic/110));
     double a=measure(90,false), b=measure(90.125,false);
     assert(std::abs(a-b)<0.01);
     double c=measure(90,true), d=measure(90.125,true);

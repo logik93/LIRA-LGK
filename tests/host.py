@@ -5,6 +5,7 @@ from pedalboard import load_plugin
 synth = load_plugin("bin/LYRA-LGK.vst3")
 rate = 48000
 assert synth.is_instrument
+synth._get_parameter("MIDI mode").raw_value = 0  # Test the LGK Pads engine.
 print("Loaded", synth.name)
 events = [(bytes([144, 36, 127]), 0.1), (bytes([128, 36, 0]), 1.1)]
 audio = synth(events, duration=1.6, sample_rate=rate, num_channels=2, buffer_size=256)

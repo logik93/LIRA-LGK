@@ -1,12 +1,21 @@
-# LIRA-8 tuning in LYRA-LGK 1.6.0
+# LYRA-LGK 2.0.0 tuning measurements
 
-Classic remains the default. The tuning selector and read-only LED output follow the existing parameter list. Parameter identifiers and the original Pure Data files are unchanged.
+New instances open in LIRA-8, Smooth, Free. The following test settings apply only to the measurement. The startup sound is unchanged apart from the engine and tuning selection.
 
-On Linux x64, the CLAP test host saved state from the published 1.5.0 binary, loaded it into 1.6.0, and checked playback against the independent patch. All five configurations below returned zero maximum sample error for both versions. In Smooth mode the test also automated fractional TUNE and PITCH and compared the result with identical controls sent to the reference patch. Maximum error was zero in each configuration. The LED switched on and off in every Smooth run.
+## One oscillator at 110 Hz
 
-On Linux x64 the VST3 test host rendered a 1.5.0 note at 48 kHz with 257-frame buffers, saved processor state after the first render, and restored it into 1.6.0. The mode and output matched with zero sample difference. A snapshot taken before processing had captured the initial mode because the host had not delivered pending edits yet.
+The test triggered voice 1 alone at 48 kHz with left PITCH set to 64, quantization off, vibrato off and dry effects. The original patch multiplies the oscillator frequency by `0.01 + 1.99 × 64 / 127`. Compensating for that multiplier gives TUNE 1 = 70.81615084 for a 110 Hz target. Frequency was measured between interpolated positive zero crossings after the attack and tuning ramp.
 
-A separate 48 kHz single-voice test measured the effect of moving TUNE 1 from 90 to 90.125 with quantization off and bank pitch at 64. Classic stayed at 284.73 Hz. Smooth moved from 284.73 Hz to 286.50 Hz. The original 23.22 ms ramp remains active in both cases.
+| Mode | Effective TUNE 1 | Measured frequency | Offset from 110 Hz |
+| --- | ---: | ---: | ---: |
+| Smooth | 70.81615 | 110.00003 Hz | +0.0005 cents |
+| Classic | 71 | 111.00715 Hz | +15.779 cents |
+
+These values come from the direct engine test. The Linux x64 VST3 test at 48 kHz measured 109.99997 Hz in Smooth and 111.00714 Hz in Classic. The difference is caused by rounding at this particular control position. Changing the bank pitch or using Snap changes the result.
+
+## Reference patch
+
+Both modes were compared against the independent patch at the five rates and block sizes below. Smooth received fractional controls and Classic received rounded values. Maximum absolute sample error was zero in each matching pair.
 
 ## Original engine introduced in 1.5.0
 

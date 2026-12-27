@@ -330,7 +330,7 @@ class Panel final : public UI {
                     apply(SmoothTuning,x<417?0:1);
                     return;
                 }
-                apply(SmoothTuning,0);
+                apply(SmoothTuning,1);
                 for(unsigned id=0;id<Finish;++id)
                     if(id!=Glide) apply(id,originalDefault(id));
                 loaded={};
@@ -447,7 +447,7 @@ class Panel final : public UI {
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
         } else if(page==About) {
-            label(400,266,"LYRA-LGK   1.6.0",20,paper);
+            label(400,266,"LYRA-LGK   2.0.0",20,paper);
             label(400,302,"wavelogik    /    MIT License",12,accent);
             label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
             segment(152,365,648,365,1,0x454954);

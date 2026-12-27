@@ -64,6 +64,7 @@ static void stressTest() {
 
 static void midiTest() {
     Engine e;
+    e.params[Keys]=PadsMode;
     e.prepare(44100);
     float l,r;
     e.midi(144,35,127);

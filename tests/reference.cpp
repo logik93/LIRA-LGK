@@ -50,8 +50,14 @@ int main(int argc,char** argv) {
         params->flush(p,&in,&out);
         in.ctx=nullptr;
     };
-    send(Keys,OriginalMode);
-    if(smooth) send(SmoothTuning,1);
+    double initial;
+    if(mode=="save") send(Keys,OriginalMode);
+    else {
+        assert(params->get_value(p,Keys,&initial) && initial==OriginalMode);
+        assert(params->get_value(p,SmoothTuning,&initial) && initial==1);
+        assert(params->get_value(p,Quantize,&initial) && initial==0);
+    }
+    if(!smooth && mode!="restore") send(SmoothTuning,0);
     // Camomile order, including all controls and both banks.
     int raw[]={1,1,0,1,32,64,32,64,32,64,32,64,12,24,55,78,43,32,60,21,
                0,2,0,2,64,64,0,0,1,0,1,77,69,1,1,61,72,48,57,20,23,2,0,46,38,100,0};

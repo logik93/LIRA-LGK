@@ -1,4 +1,4 @@
-"""Run from the root with the path to the released 1.5.0 VST3 bundle."""
+"""Run from the root with the path to the released 1.6.0 VST3 bundle."""
 import sys
 
 import numpy as np
