@@ -1,4 +1,4 @@
-# Building LYRA-LGK 2.0.1
+# Building LYRA-LGK 2.0.2
 
 Use a fresh source directory for each target. DPF caches platform-specific graphics objects in its own tree. Use paths without spaces. The build needs Python 3, Bash, Git, C++17, GNU Make, awk and od. Run commands from the repository root. The bootstrap script checks out pinned DPF, Pugl, libpd and Pure Data revisions.
 
@@ -75,3 +75,17 @@ g++ -O2 -std=c++17 -I. -Ivendor/libpd/libpd_wrapper -Ivendor/libpd/pure-data/src
 build/tuning
 python3 tests/pitch110.py
 ```
+
+## Complete Linux release workflow
+
+Use a fresh checkout. The prepared Cloud machine stores the compilers, target libraries, Python packages and SDK outside Git. Source `scripts/cloud-env.sh` in Bash to use that layout (default root `/workspace`, configurable with `LYRA_TOOLS`). On other systems configure the tools above on PATH instead. Set ARMROOT to the Linux ARM64 sysroot and SDKROOT to a locally supplied macOS SDK. Provide Clang 19 with LLD, llvm-ar, llvm-lipo and rcodesign 0.29.0. Use a matching pkg-config configuration for the graphics headers. Packaging also requires zip and unzip.
+
+```sh
+./bootstrap.sh
+make -j4
+scripts/test-linux.sh
+scripts/cross.sh
+scripts/package.sh 2.0.2
+```
+
+The cross script accepts individual targets (win, winarm, linarm, arm64, x86_64). Each uses a separate DPF tree. Inspect the binaries and exported symbols before publishing. The five packages and SHA256SUMS.txt are in bin/packages. From a clean master checkout, run `scripts/release.sh 2.0.2 bin/packages docs/Release.md` with authenticated Git and gh. Set API_RELEASE=1 only if the exact source commit is already on master and Git push is unavailable. The script verifies draft assets before publication and falls back to a downloads tag when asset upload fails.

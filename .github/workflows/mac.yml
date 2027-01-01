@@ -16,5 +16,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macOS-universal
-          path: bin/LYRA-LGK-v2.0.0-macOS-universal.zip
+          path: bin/LYRA-LGK-2.0.2-macOS-universal.zip
           if-no-files-found: error

@@ -450,9 +450,9 @@ class Panel final : public UI {
                 label(x,558,spec[Finish].choices[i],9,values[Finish]==i?accent:paper);
             }
         } else if(page==About) {
-            label(400,266,"LYRA-LGK   2.0.1",20,paper);
+            label(400,266,"LYRA-LGK   2.0.2",20,paper);
             label(400,302,"wavelogik    /    MIT License",12,accent);
-            label(400,339,"github.com/logik93/LIRA-LGK",11,paper);
+            label(400,339,"github.com/logik93/LYRA-LGK",11,paper);
             segment(152,365,648,365,1,0x454954);
             label(400,397,"SOURCES",11,accent);
             label(400,430,"LIRA-8 patch by Mike Moreno DSP (BSD)",12,paper);

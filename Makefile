@@ -5,7 +5,7 @@ FILES_UI = Editor.cpp
 NOOPT = true
 DPF_PATH ?= $(CURDIR)/vendor/DPF
 DPF_BUILD_DIR = $(CURDIR)/build/$(notdir $(CXX))
-DPF_TARGET_DIR = $(CURDIR)/bin
+DPF_TARGET_DIR ?= $(CURDIR)/bin
 CXXFLAGS += -std=gnu++17
 ifneq ($(MAKECMDGOALS),test)
 override CXXFLAGS += -I$(CURDIR)/vendor/libpd/libpd_wrapper -I$(CURDIR)/vendor/libpd/pure-data/src
@@ -41,5 +41,5 @@ build/reference.inc: scripts/embed.py $(wildcard original/*.pd original/abs/*.pd
 	python3 scripts/embed.py > $@.tmp
 	mv $@.tmp $@
 $(PD_STATIC): scripts/pd.sh
-	+bash scripts/pd.sh "$(PD_BUILD)" CC="$(CC)" AR="$(AR)" $(if $(filter true,$(WINDOWS)),OS=Windows_NT) ADDITIONAL_CFLAGS="$(CFLAGS) $(filter --sysroot=%,$(LDFLAGS))"
+	+$(if $(findstring apple,$(TARGET_MACHINE)),MAKEFLAGS=) bash scripts/pd.sh "$(PD_BUILD)" CC="$(CC)" AR="$(AR)" $(if $(findstring apple,$(TARGET_MACHINE)),UNAME=Darwin) $(if $(filter true,$(WINDOWS)),OS=Windows_NT) ADDITIONAL_CFLAGS="$(CFLAGS) $(filter --sysroot=%,$(LDFLAGS))"
 endif
