@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+umask 022
 cd "$(dirname "$0")/.."
 version=${1:?version}
 grep -Fq "d_version(${version//./,})" Plugin.cpp
@@ -9,7 +10,7 @@ for ext in vst3 clap; do
     exe=$bundle/Contents/MacOS/LYRA-LGK
     cp -R "bin/mac-x86_64/$bundle" bin/mac/
     llvm-lipo -create bin/mac-{x86_64,arm64}/"$exe" -output "bin/mac/$exe"
-    llvm-lipo -verify_arch x86_64 arm64 "bin/mac/$exe"
+    llvm-lipo "bin/mac/$exe" -verify_arch x86_64 arm64
     python3 - "bin/mac/$bundle/Contents/Info.plist" "$ext" "$version" <<'PY'
 import plistlib, sys
 from pathlib import Path
@@ -27,6 +28,7 @@ package() {
     local stage
     stage=$(mktemp -d "$PWD/build/package.XXXXXXXX")
     cp -R "bin/$1"/LYRA-LGK.{vst3,clap} LICENSE README.md BUILD.md docs licenses original "$stage/"
+    chmod -R a+rX "$stage"
     (cd "$stage" && zip -qr package.zip LYRA-LGK.* LICENSE README.md BUILD.md docs licenses original)
     mv "$stage/package.zip" "$out"
     unzip -tq "$out"

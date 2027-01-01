@@ -21,7 +21,7 @@ for ext in vst3 clap; do
     exe="$bundle/Contents/MacOS/LYRA-LGK"
     ditto "$stage/bin-x86_64/$bundle" "$out/$bundle"
     lipo -create "$stage/bin-x86_64/$exe" "$stage/bin-arm64/$exe" -output "$out/$exe"
-    lipo -verify_arch x86_64 arm64 "$out/$exe"
+    lipo "$out/$exe" -verify_arch x86_64 arm64
     plist="$out/$bundle/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string "com.wavelogik.lyra-lgk.$ext" "$plist"
     plutil -replace CFBundleVersion -string 2.0.2 "$plist"
